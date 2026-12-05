@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow">
+<title>상황단서 정서인식</title>
+<script src="../../vendor/jspsych.js"></script>
+<script src="../../vendor/plugin-html-keyboard-response.js"></script>
+<script src="../../assets/flow.js"></script>
+<link href="../../vendor/jspsych.css" rel="stylesheet" type="text/css" />
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { font-family: 'Noto Sans KR', 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #f4f6fb;
+    display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; }
+  #jspsych-content-wrapper, .jspsych-display-element, #jspsych-content {
+    height: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important;
+    overflow: hidden !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+  button { font-family: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button:disabled { pointer-events: none !important; cursor: default !important; }
+
+  /* 고정 화면 틀(1240×1010)을 창 크기에 맞춰 통째로 scale — 단축형 6개 검사와 같은 틀 */
+  .math-wrap { width: 1240px; height: 1010px; box-sizing: border-box; padding: 24px 60px; position: relative;
+    display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; transform-origin: center center; flex-shrink: 0; }
+  .content-col { width: 1100px; margin: 0 auto; }
+  .math-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; min-height: 64px; }
+  .math-tag { font-weight: 700; font-size: 31px; color: #1c3f94; border-left: 6px solid #2554c7; padding-left: 16px; }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+  .math-progress { background: #2554c7; color: #fff; font-weight: 600; font-size: 20px; padding: 12px 26px; border-radius: 26px; }
+  .timer-badge { visibility: hidden; background: #fdecea; color: #c62828; border: 2px solid #f3c6c2; font-weight: 700;
+    font-size: 20px; padding: 8px 20px; border-radius: 24px; min-width: 64px; text-align: center; }
+  .timer-badge.on { visibility: visible; animation: timer-pulse 1s ease-in-out infinite; }
+  @keyframes timer-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+  /* ── 문항 화면: 그림 3컷 + 자막 + 얼굴 반응판 + 다시 듣기/다음 ── */
+  .story-row { display: flex; justify-content: center; gap: 22px; }
+  .slot { width: 320px; height: 320px; border-radius: 18px; background: #e9eef8; border: 3px dashed #d3ddf0;
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: border-color .2s; }
+  .slot.shown { background: #fff; border: 3px solid #dde6f6; }
+  .slot.current { border-color: #2554c7; box-shadow: 0 0 0 4px #2554c722; }
+  .pic { position: relative; display: none; line-height: 0; }
+  .slot.shown .pic { display: inline-block; animation: pic-in .35s ease-out; }
+  @keyframes pic-in { from { opacity: 0; } to { opacity: 1; } }
+  .pic img.cut { max-width: 304px; max-height: 304px; display: block; border-radius: 10px; }
+  .fill-face { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1 / 1; height: auto; display: none; pointer-events: none; }
+  .fill-face.on { display: block; animation: face-pop .25s ease-out; }
+  @keyframes face-pop { from { transform: translate(-50%,-50%) scale(.6); } to { transform: translate(-50%,-50%) scale(1); } }
+  .caption { min-height: 74px; margin: 14px auto 0; max-width: 1060px; text-align: center; font-size: 28px; line-height: 1.45;
+    color: #26324a; font-weight: 600; word-break: keep-all; display: flex; align-items: center; justify-content: center; }
+  .caption.hidden-cap { visibility: hidden; }
+  .face-panel { display: flex; justify-content: center; gap: 46px; margin-top: 14px; }
+  .face-btn { width: 168px; height: 168px; border-radius: 50%; border: 5px solid transparent; background: #fff; padding: 8px;
+    box-shadow: 0 6px 18px rgba(37,84,199,.12); cursor: pointer; transition: transform .12s, border-color .12s, opacity .2s; box-sizing: border-box; }
+  .face-btn img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .face-btn.selected { border-color: #2554c7; transform: scale(1.06); box-shadow: 0 0 0 6px #2554c733; }
+  .face-panel.locked .face-btn { opacity: .35; pointer-events: none; }
+  .face-btn.hl { outline: 6px solid #e53935; outline-offset: 4px; }
+  .action-row { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 30px; min-height: 76px; }
+  .replay-btn { min-width: 220px; padding: 15px 30px; border-radius: 40px; border: 3px solid #2554c7; background: #fff; color: #2554c7;
+    font-weight: 700; font-size: 26px; cursor: pointer; }
+  .replay-btn:disabled { border-color: #c9d4ee; color: #b3c0de; }
+  .next-pill { min-width: 220px; padding: 18px 0; border: none; border-radius: 40px; background: #2554c7; color: #fff;
+    font-weight: 700; font-size: 28px; letter-spacing: 2px; cursor: pointer; }
+  .next-pill:disabled { background: #b9c7ea; }
+  .action-row.invisible { visibility: hidden; }
+  .stage-blank > * { visibility: hidden; }
+
+  /* ── 안내 화면 ── */
+  .info-box { word-break: keep-all; background: #fafbfe; border: 1px solid #e1e6f2; border-radius: 16px; padding: 20px 30px;
+    font-size: 29px; line-height: 1.6; color: #2b2b2b; margin-bottom: 18px; text-align: center; }
+  .info-box b { font-weight: 800; color: #1c3f94; }
+  .mock-fit { border: 2px solid #2554c7; border-radius: 20px; padding: 22px 24px; background: #fff; }
+  .mockup-inert { pointer-events: none; }
+  .mock-row { display: flex; justify-content: center; gap: 18px; }
+  .mock-slot { width: 230px; height: 230px; border-radius: 14px; overflow: hidden; border: 3px solid #dde6f6; position: relative; background: #fff; }
+  .mock-slot svg { width: 100%; height: 100%; display: block; }
+  .mock-faces { display: flex; justify-content: center; gap: 34px; margin-top: 22px; }
+  .mock-faces .face-btn { width: 120px; height: 120px; padding: 6px; border-width: 4px; }
+  .mock-actions { display: flex; justify-content: center; gap: 20px; margin-top: 20px; }
+  .mock-actions .replay-btn, .mock-actions .next-pill { min-width: 170px; font-size: 21px; padding: 11px 24px; }
+  .highlight { outline: 5px solid #e53935; outline-offset: 4px; }
+  .btn-pressed { transform: scale(0.94); filter: brightness(0.9); transition: transform .12s ease, filter .12s ease; }
+  .btn-row { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; }
+  .next-btn { display: inline-block; min-width: 260px; margin: 0 10px; padding: 16px 44px; white-space: nowrap; border-radius: 40px;
+    font-size: 28px; font-weight: 700; border: 2px solid #2554c7; background: #2554c7; color: #fff; cursor: pointer; line-height: 1.3; }
+  .next-btn:hover { background: #1c3f94; }
+  .next-btn.secondary-btn { background: #fff; color: #2554c7; }
+  .next-btn:disabled { background: #b9c7ea; border-color: #b9c7ea; color: #fff; }
+  .sound-hint { text-align: center; color: #7a86a3; font-size: 20px; margin-top: 14px; min-height: 30px; }
+
+  /* 타이틀 화면 */
+  .title-card { margin: 70px auto 0; width: 900px; background: #fff; border: 3px solid #2554c7; border-radius: 30px; padding: 56px 40px 60px;
+    text-align: center; box-shadow: 0 14px 34px rgba(37,84,199,.12); }
+  .title-pill { display: inline-block; background: #eaf0fd; color: #2554c7; font-weight: 700; font-size: 24px; padding: 8px 26px; border-radius: 30px; }
+  .title-card h1 { font-size: 66px; line-height: 1.25; color: #1c3f94; margin: 26px 0 14px; letter-spacing: -1px; }
+  .title-card .sub { line-height: 1.4; }
+  .title-card .sub { font-size: 26px; color: #657593; margin: 0 0 34px; }
+  .title-faces { display: flex; justify-content: center; gap: 26px; margin-bottom: 44px; }
+  .title-faces img { width: 120px; height: 120px; }
+
+  /* 전환 화면 (단축형과 같은 디자인) */
+  .transition-stage { position: relative; width: 760px; height: 760px; margin: 60px auto 0; display: flex; align-items: center; justify-content: center; }
+  .transition-cloud { position: absolute; background: #aebfe6; z-index: 0; }
+  .transition-cloud.c1 { width: 230px; height: 200px; top: 30px; right: 60px; border-radius: 55% 45% 50% 50% / 60% 55% 45% 40%; }
+  .transition-cloud.c2 { width: 120px; height: 120px; top: 190px; right: 0; border-radius: 50%; }
+  .transition-cloud.c3 { width: 230px; height: 230px; left: 0; top: 330px; border-radius: 50%; }
+  .transition-circle { position: relative; z-index: 1; width: 600px; height: 600px; border-radius: 50%; background: #fff; border: 10px solid #dde6f6;
+    display: flex; align-items: center; justify-content: center; }
+  .transition-text { max-width: 460px; text-align: center; font-size: 32px; line-height: 1.6; color: #3a4a66; word-break: keep-all; }
+  .transition-text b { color: #26324a; }
+  .transition-badge { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 130px; height: 130px; border-radius: 50%; background: #4a74c4;
+    box-shadow: 0 0 0 10px #eef3fc; display: flex; align-items: center; justify-content: center; }
+  .transition-badge svg { width: 56px; height: 56px; }
+  .end-card { margin: 230px auto 0; text-align: center; }
+  .end-card h1 { font-size: 54px; color: #1c3f94; }
+
+  /* ── 음성 없음(문구만): 이야기 화면 안내·문장 표시 ── */
+  #replay-btn { display: none !important; }
+  .read-hint { text-align: center; color: #7a86a3; font-size: 22px; min-height: 32px; margin-top: 10px; visibility: hidden; }
+  .read-hint.on { visibility: visible; }
+  .read-hint.strong { color: #c62828; font-weight: 700; font-size: 25px; }
+  .caption { flex-direction: column; }
+  .caption .story-text { display: block; }
+  .caption .q-text { display: block; color: #1c3f94; font-weight: 700; font-size: 28px; margin-top: 8px; }
+  .caption.has-q .story-text { font-size: .88em; color: #46536e; font-weight: 500; }
+</style>
+</head>
+<body></body>
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   상황단서 정서인식 (EMO_SIT) — YSPT 소검사 1
+   기준: 「검사 온라인화 시트」 1_개요 · 2_제시절차 · 3_지시문 · 4_측정치 · 5_채점 · 6_문항배열
+
+   ■ 고칠 곳
+     CFG.items  : 문항(실시 순서대로). story = 이야기 문장(정서인식 task 원문, 3컷 아래에 한 번에 표시),
+                  q = 질문, blank = 컷 3 빈 얼굴 자리(그림 너비 기준 %: 중심 x·y, 지름 s)
+     CFG.instr… : 지시문(화면 문구 = 음성 문구)
+     AUDIO      : 음성. 녹음 파일을 audio/ 에 넣고 audio/manifest.json 에 파일 이름(키) 목록을 적으면 그 파일을 씁니다.
+                  파일이 없는 문장은 브라우저 음성합성(TTS, 임시)으로 읽고, TTS 도 없으면 글자 수로 계산한 시간만큼 기다립니다.
+   ════════════════════════════════════════════════════════════════════════ */
+
+// ▼ 문구·문항 수정 구역
+const CFG = {
+  lang: "ko",
+  tag: "친구의 기분 알아보기",
+  subtitle: "상황단서 정서인식",
+  next: "다음",
+  listenAgain: "다시 듣기",
+  timerIcon: "⏱",
+  startBtn: "시작하기",
+  replayBtn: "설명 다시 보기",
+  beginBtn: "검사하기",
+  soundHint: "",
+  // 3_지시문 TASK.instr (한 줄 = 안내 화면 한 장)
+  instr: [
+    "지금부터 친구들이 나오는 짧은 이야기를 읽을 거예요.",
+    "이야기에 맞는 그림이 세 장 나와요.<br>마지막 그림에서는 친구의 얼굴이 비어 있어요.",
+    "이야기를 다 읽었으면 <b>'다음'</b>을 눌러 주세요.<br>그러면 질문과 네 얼굴이 나와요.",
+    "친구의 기분에 가장 잘 맞는 얼굴 하나를 눌러 주세요.<br>고른 얼굴은 빈 얼굴 자리에 들어가요.",
+    "바꾸고 싶으면 다른 얼굴을 누르면 돼요.<br>다 골랐으면 <b>'다음'</b>을 눌러 주세요.",
+  ],
+  // 반응판 소개 — 문장마다 해당 얼굴을 강조 (null = 강조 없음)
+  facesIntro: [
+    ["먼저 얼굴들을 알아볼까요?", null],
+    ["이 얼굴은 기쁜 얼굴,", 0],
+    ["이 얼굴은 슬픈 얼굴,", 1],
+    ["이 얼굴은 화난 얼굴,", 2],
+    ["이 얼굴은 무서운 얼굴이에요.", 3],
+  ],
+  beginChoice: "설명을 다시 보고 싶으면 <b>'설명 다시 보기'</b>를,<br>시작하려면 <b>'검사하기'</b>를 눌러 주세요.",
+  transition1: ["제한시간이 지나면", "자동으로 넘어가고,", "다 골랐으면 <b>'다음'</b>을", "누르세요."],
+  transition2: ["이야기를 <b>끝까지</b> 잘 읽고,", "가장 알맞은 것을", "골라 주세요."],
+  endText: "잘했어요!<br>이번 활동이 끝났어요.",
+  progress: (i, n) => `문제 ${i} / ${n}`,
+  // 반응판: 기쁨-슬픔-화남-두려움 고정 배열 (1_개요)
+  faces: [
+    { key: "기쁨", file: "images/faces/happy.png" },
+    { key: "슬픔", file: "images/faces/sad.png" },
+    { key: "화남", file: "images/faces/angry.png" },
+    { key: "두려움", file: "images/faces/fear.png" },
+  ],
+  // 6_문항배열 A 실시 순서. story·q 는 정서인식 task 원문 (J4 현서, A2 시우 아버지는 연구자 결정)
+  items: [
+    {"code":"J1","emotion":"기쁨","name":"유안","src":"Borke","blank":{"x":34.94,"y":56.01,"s":22.66},"story":"유안이는 갖고 싶던 장난감이 있었습니다. 생일날 부모님이 그 새 장난감을 선물로 주셨습니다.","q":"유안이는 어떤 기분일까요?"},
+    {"code":"S1","emotion":"슬픔","name":"지우","src":"Borke","blank":{"x":34.55,"y":60.56,"s":22.69},"story":"지우는 가장 좋아하는 장난감을 가지고 놀고 있었습니다. 그런데 언니가 그 장난감을 가지고 가 버려서 지우는 더 이상 놀 수 없게 되었습니다.","q":"지우는 어떤 기분일까요?"},
+    {"code":"A1","emotion":"화남","name":"시윤","src":"TEC","blank":{"x":49.33,"y":36.69,"s":21.12},"story":"시윤이는 그림을 그리려고 책상에 앉았습니다. 그런데 남동생이 옆에서 계속 방해해서 그림을 그릴 수 없었습니다.","q":"시윤이는 어떤 기분일까요?"},
+    {"code":"F1","emotion":"두려움","name":"서아","src":"Borke","blank":{"x":52.81,"y":39.79,"s":25.58},"story":"서아는 잠을 자다가 꿈을 꾸었습니다. 꿈속에서 커다란 호랑이가 서아를 쫓아왔습니다.","q":"서아는 어떤 기분일까요?"},
+    {"code":"S2","emotion":"슬픔","name":"준호","src":"KEDS","blank":{"x":31.85,"y":48.57,"s":21.68},"story":"준호가 놀이터에 혼자 앉아 있다가 친구들과 함께 놀려고 다가갔습니다. 하지만 친구들은 준호와 놀고 싶지 않다며 준호를 빼고 놉니다.","q":"준호는 어떤 기분일까요?"},
+    {"code":"F2","emotion":"두려움","name":"현우","src":"KEDS","blank":{"x":28.28,"y":53.52,"s":15.57},"story":"현우는 약속한 시간보다 늦게 집에 들어왔습니다. 어머니는 현우를 보자마자 큰 소리로 꾸중했습니다.","q":"현우는 어떤 기분일까요?"},
+    {"code":"J2","emotion":"기쁨","name":"민서","src":"KEDS","blank":{"x":39.23,"y":57.73,"s":12.91},"story":"민서는 놀이터 벤치에 혼자 앉아 있었습니다. 그때 친구들이 다가와 함께 놀자고 말했습니다.","q":"민서는 어떤 기분일까요?"},
+    {"code":"A2","emotion":"화남","name":"시우 아버지","src":"KEDS","blank":{"x":39.05,"y":28.68,"s":18.57},"story":"시우는 벽에 그림을 그리지 않았습니다. 그런데 아버지는 시우가 그렸다고 오해하고 시우를 크게 꾸중했습니다.","q":"시우 아버지는 어떤 기분일까요?"},
+    {"code":"F3","emotion":"두려움","name":"태오","src":"ACES","blank":{"x":75.64,"y":43.1,"s":16.76},"story":"태오가 복도를 걸어가고 있습니다. 이때 덩치가 큰 형이 태오에게 다가가 버럭 화를 냅니다.","q":"태오는 어떤 기분일까요?"},
+    {"code":"A3","emotion":"화남","name":"은지","src":"ACES","blank":{"x":34.41,"y":43.59,"s":19.14},"story":"은지는 블록으로 커다란 탑을 쌓고 있었습니다. 그런데 여동생이 다가와 탑을 무너뜨리고 웃었습니다.","q":"은지는 어떤 기분일까요?"},
+    {"code":"S3","emotion":"슬픔","name":"도윤","src":"ACES","blank":{"x":65.73,"y":43.88,"s":20.99},"story":"도윤이는 무척 아끼는 아기 고양이를 키우고 있었습니다. 그런데 어느 날 아기 고양이가 사라져 다시는 돌아오지 않았습니다.","q":"도윤이는 어떤 기분일까요?"},
+    {"code":"J3","emotion":"기쁨","name":"예나","src":"ACES","blank":{"x":34.88,"y":51.75,"s":19.28},"story":"예나는 오랫동안 그림 색칠을 하다가 막 끝냈습니다. 그때 친구가 그림이 멋지다고 칭찬해 주었습니다.","q":"예나는 어떤 기분일까요?"},
+    {"code":"A4","emotion":"화남","name":"수빈","src":"ACES","blank":{"x":57.57,"y":43.65,"s":15.39},"story":"수빈이가 점심을 먹기 위해 줄을 서 있습니다. 그런데 다른 남자아이가 허락도 없이 수빈이 앞에 끼어들었습니다.","q":"수빈이는 어떤 기분일까요?"},
+    {"code":"J4","emotion":"기쁨","name":"현서","src":"ACES","blank":{"x":33.84,"y":43.05,"s":22.16},"story":"현서가 친구에게 줄 편지를 작성하였습니다. 친구는 그 편지를 보고 무척 마음에 들어 합니다.","q":"현서는 어떤 기분일까요?"},
+    {"code":"F4","emotion":"두려움","name":"예진","src":"ACES","blank":{"x":48.34,"y":29.5,"s":21.1},"story":"예진이가 자전거를 타고 가파른 언덕을 내려가고 있습니다. 그런데 자전거의 속도가 생각보다 점점 빨라집니다.","q":"예진이는 어떤 기분일까요?"},
+    {"code":"S4","emotion":"슬픔","name":"서연","src":"ACES","blank":{"x":49.12,"y":71.59,"s":20},"story":"서연이는 할아버지와 함께 지내는 것을 좋아했습니다. 그런데 할아버지가 돌아가셨습니다.","q":"서연이는 어떤 기분일까요?"},
+    {"code":"F5","emotion":"두려움","name":"서준","src":"ACES","blank":{"x":51.89,"y":49.57,"s":22.37},"story":"서준이는 건우와 함께 숲에서 놀고 있었습니다. 그런데 건우가 서준이를 숲에 혼자 남겨둔 채 달아나 버렸고 주변은 점점 어두워지고 있습니다.","q":"서준이는 어떤 기분일까요?"},
+    {"code":"J5","emotion":"기쁨","name":"민준","src":"ACES","blank":{"x":33.74,"y":43.15,"s":22.35},"story":"오늘은 민준이가 오랜만에 친구 지호를 만나는 날입니다. 민준이는 여름 내내 지호를 만나지 못했습니다.","q":"민준이가 지호를 발견한다면 어떤 기분일까요?"},
+    {"code":"S5","emotion":"슬픔","name":"하윤","src":"ACES","blank":{"x":32.71,"y":41.47,"s":16.83},"story":"하윤이는 공원에서 어머니가 사 주신 아이스크림을 먹고 있었습니다. 그런데 아이스크림을 한 입 먹은 뒤 실수로 떨어뜨렸습니다.","q":"하윤이는 어떤 기분일까요?"},
+    {"code":"A5","emotion":"화남","name":"주원","src":"ACES","blank":{"x":36.48,"y":36.75,"s":23.34},"story":"주원이는 자신이 가장 좋아하는 초콜릿 바를 책가방에 넣어 왔습니다. 그런데 한 남자아이가 초콜릿 바를 발견하고 가져가 먹어 버렸습니다.","q":"주원이는 어떤 기분일까요?"},
+  ],
+};
+
+// ── 검사 설정 (1_개요·2_제시절차) ──
+const LIMIT_MS = 20000;        // 응답 제한시간 20초 — 음성이 끝나 응답창이 열린 시점부터
+const WARN_SEC = 5;            // 남은 시간 5초부터 카운트다운
+const ITI_MS = 1000;           // 문항 사이 빈 화면 1초
+const SHOW_CAPTION = true;     // 읽는 중인 문장을 그림 아래 자막으로 표시 (false 면 음성만)
+const REPLAY_LIMIT = 1;        // 다시 듣기: 문항당 1회
+const NEGATIVE = ["슬픔", "화남", "두려움"];
+
+const ITEMS = CFG.items;
+const { ParameterType } = jsPsychModule;
+const READ_PROMPT_MS = 60000;   // 이야기 화면에서 60초가 지나도 '다음'을 누르지 않으면 안내 문구를 강조 (자동으로 넘어가지 않음)
+const READ_HINT = "다 읽었으면 <b>'다음'</b>을 눌러 주세요.";   // 3_지시문 ui.storyNext
+
+// ── 고정 화면 틀 scale ──
+const FRAME_W = 1240, FRAME_H = 1010;
+let currentScale = 1;
+function computeScale() {
+  const margin = 12;
+  currentScale = Math.min((window.innerWidth - margin * 2) / FRAME_W, (window.innerHeight - margin * 2) / FRAME_H);
+  applyScale();
+}
+function applyScale() { const w = document.querySelector(".math-wrap"); if (w) w.style.transform = `scale(${currentScale})`; }
+new MutationObserver(applyScale).observe(document.body, { childList: true, subtree: true });
+window.addEventListener("resize", computeScale);
+computeScale();
+
+/* ════════════════════════════════════════════════════════════════════════
+   음성 — 녹음 파일(audio/<키>.mp3) → 브라우저 TTS → 무음 대기 순서로 사용
+   키 이름: 문항 J1_1, J1_2, J1_q (문장이 3개 이상이면 J1_3 …) / 안내 instr_1~5, faces_0~4, listen_hint,
+            begin_choice, transition_1, transition_2, end
+   ════════════════════════════════════════════════════════════════════════ */
+const AUDIO = {
+  dir: "audio/", ext: ".mp3",
+  files: new Set(),            // audio/manifest.json 에 적힌 키
+  ttsRate: 0.9, ttsPitch: 1.05,
+  voice: null,
+  sources: new Set(),          // 이번 문항에서 실제로 쓴 방식(file/tts/silent)
+};
+const plain = (html) => String(html).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+// 낭독 시간 추정: 초당 4음절 + 문장 사이 0.4초 (1_개요 공통 규칙 6)
+function estimateMs(text) {
+  const t = plain(text), syl = (t.match(/[가-힣A-Za-z0-9]/g) || []).length, sentences = Math.max(1, (t.match(/[.?!]/g) || []).length);
+  return Math.round((syl / 4) * 1000 / AUDIO.ttsRate + sentences * 400);
+}
+async function initAudio() { return; // 음성 사용 안 함
+
+  try {
+    const r = await fetch(AUDIO.dir + "manifest.json", { cache: "no-store" });
+    if (r.ok) { const list = await r.json(); (Array.isArray(list) ? list : []).forEach((k) => AUDIO.files.add(String(k).replace(/\.mp3$/i, ""))); }
+  } catch (e) { /* 녹음 파일 없음 → TTS */ }
+  if ("speechSynthesis" in window) {
+    const pick = () => { const v = speechSynthesis.getVoices().filter((x) => /^ko/i.test(x.lang)); AUDIO.voice = v.find((x) => /google|yuna|sun-hi|heami|female/i.test(x.name)) || v[0] || null; };
+    pick();
+    if (!AUDIO.voice) await new Promise((res) => { const done = () => { pick(); res(); }; speechSynthesis.addEventListener("voiceschanged", done, { once: true }); setTimeout(done, 1200); });
+  }
+}
+let currentAudio = null;
+function stopAudio() {
+  if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+// iPad·iPhone Safari 는 화면을 한 번 누른 뒤에만, 그리고 오디오 요소마다 소리를 허용합니다.
+// 그래서 오디오 요소 하나를 계속 다시 쓰고, '시작하기'를 누를 때 음성(파일·TTS)을 미리 열어 둡니다.
+let sharedAudio = null;
+function audioEl(src) { if (!sharedAudio) sharedAudio = new Audio(); sharedAudio.onended = null; sharedAudio.onerror = null; sharedAudio.src = src; return sharedAudio; }
+function unlockAudio() {
+  try { const a = audioEl("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="); a.play().catch(() => {}); } catch (e) {}
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+// 한 문장을 재생하고, 끝나면 실제 재생 시간(ms)을 돌려줍니다.
+function say(key, text) { return Promise.resolve(0); // 음성 사용 안 함(화면 문구로만 제시) — 아래는 쓰지 않는 이전 코드
+
+  return new Promise((resolve) => {
+    const t0 = performance.now(), est = estimateMs(text);
+    let done = false, watchdog = null;
+    const finish = (src) => { if (done) return; done = true; clearTimeout(watchdog); AUDIO.sources.add(src); resolve(Math.round(performance.now() - t0)); };
+    const tts = () => {
+      if (!("speechSynthesis" in window) || !AUDIO.voice) { watchdog = setTimeout(() => finish("silent"), est); return; }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(plain(text));
+      u.voice = AUDIO.voice; u.lang = AUDIO.voice.lang || "ko-KR"; u.rate = AUDIO.ttsRate; u.pitch = AUDIO.ttsPitch;
+      u.onend = () => finish("tts"); u.onerror = () => finish("tts");
+      watchdog = setTimeout(() => finish("tts"), est * 2 + 3000);   // TTS 가 멈추는 브라우저 대비
+      speechSynthesis.speak(u);
+    };
+    if (key && AUDIO.files.has(key)) {
+      const a = audioEl(AUDIO.dir + key + AUDIO.ext); currentAudio = a;
+      a.onended = () => finish("file");
+      a.onerror = () => tts();
+      watchdog = setTimeout(() => finish("file"), 60000);
+      a.play().catch(() => tts());
+    } else tts();
+  });
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── 공통 화면 조각 ──
+function transitionScreen(lines) {
+  return `<div class="math-wrap"><div class="transition-stage"><div class="transition-cloud c1"></div><div class="transition-cloud c2"></div><div class="transition-cloud c3"></div>
+    <div class="transition-circle"><div class="transition-text">${lines.join("<br>")}</div></div>
+    <div class="transition-badge"><svg viewBox="0 0 24 24"><polygon points="12,3 22,20 2,20" fill="#fff"/><rect x="11" y="9" width="2" height="6" fill="#4a74c4"/><circle cx="12" cy="17" r="1.2" fill="#4a74c4"/></svg></div></div></div>`;
+}
+// 안내용 예시 그림(실제 문항 그림은 쓰지 않음): 단순한 인물 그림 3컷, 3컷째는 얼굴이 빈칸
+function mockPanelSvg(n, faceFile) {
+  const bg = ["#fff4d6", "#e3f1ff", "#e8f6e8"][n];
+  const blank = n === 2;
+  return `<svg viewBox="0 0 230 230"><rect width="230" height="230" fill="${bg}"/>
+    <rect x="0" y="170" width="230" height="60" fill="#e9dcc3"/>
+    ${n === 1 ? `<circle cx="172" cy="90" r="22" fill="#f6d7bd" stroke="#5b4a3a" stroke-width="2"/><rect x="152" y="112" width="40" height="58" rx="12" fill="#e57373"/>` : ""}
+    <rect x="${n === 1 ? 52 : 92}" y="112" width="46" height="62" rx="14" fill="#ffd54f"/>
+    ${blank ? `<circle cx="115" cy="86" r="28" fill="#fff" stroke="#9aa7be" stroke-width="2" stroke-dasharray="5 4"/>`
+      : `<circle cx="${n === 1 ? 75 : 115}" cy="86" r="28" fill="#f6d7bd" stroke="#5b4a3a" stroke-width="2"/><circle cx="${n === 1 ? 66 : 106}" cy="84" r="3" fill="#333"/><circle cx="${n === 1 ? 84 : 124}" cy="84" r="3" fill="#333"/>`}
+    ${blank && faceFile ? `<image href="${faceFile}" x="85" y="56" width="60" height="60"/>` : ""}
+  </svg>`;
+}
+function mockup({ hl = [], selected = null, replay = false } = {}) {
+  const h = (k) => (hl.includes(k) ? "highlight" : "");
+  const faceFile = selected !== null ? CFG.faces[selected].file : null;
+  return `<div class="mockup-inert">
+    <div class="mock-row">${[0, 1, 2].map((n) => `<div class="mock-slot ${h("p" + n)}">${mockPanelSvg(n, faceFile)}</div>`).join("")}</div>
+    <div class="mock-faces">${CFG.faces.map((f, i) => `<div class="face-btn ${h("f" + i)} ${h("faces")} ${selected === i ? "selected" : ""}"><img src="${f.file}" alt=""></div>`).join("")}</div>
+    <div class="mock-actions">${replay ? `<div class="replay-btn ${h("replay")}">${CFG.listenAgain}</div>` : ""}<div class="next-pill ${h("next")}">${CFG.next}</div></div>
+  </div>`;
+}
+
+// ── 안내 화면 플러그인: 문구를 읽어 준 뒤 버튼이 켜짐. steps 가 있으면 문장별로 강조를 바꿈 ──
+class InfoScreenPlugin {
+  static info = {
+    name: "info-screen", version: "1.0.0",
+    parameters: {
+      body_html: { type: ParameterType.HTML_STRING, default: "" },
+      mockup_html: { type: ParameterType.HTML_STRING, default: "" },
+      title_screen: { type: ParameterType.BOOL, default: false },
+      buttons: { type: ParameterType.STRING, array: true, default: ["다음"] },
+      speech: { type: ParameterType.COMPLEX, default: [] },      // [{key, text, mock}] 차례로 읽음
+      anim: { type: ParameterType.STRING, default: "" },          // "select-face" | "press-next"
+    },
+    data: { response: { type: ParameterType.STRING } },
+  };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  trial(el, trial) {
+    const multi = trial.buttons.length > 1;
+    const btns = trial.buttons.map((label, i) => `<button class="next-btn ${multi && i === 0 ? "secondary-btn" : ""}" data-i="${i}" ${trial.speech.length ? "disabled" : ""}>${label}</button>`).join("");
+    if (trial.title_screen) {
+      el.innerHTML = `<div class="math-wrap"><div class="title-card"><span class="title-pill">YSPT</span><h1>${CFG.tag}</h1><p class="sub">${CFG.subtitle}</p>
+        <div class="title-faces">${CFG.faces.map((f) => `<img src="${f.file}" alt="">`).join("")}</div>
+        <button class="next-btn" data-i="0">${trial.buttons[0]}</button><div class="sound-hint">${CFG.soundHint}</div></div></div>`;
+    } else {
+      el.innerHTML = `<div class="math-wrap"><div class="content-col">
+          <div class="math-header"><div class="math-tag">${CFG.tag}</div></div>
+          <div class="info-box">${trial.body_html}</div>
+          ${trial.mockup_html ? `<div class="mock-fit">${trial.mockup_html}</div>` : ""}
+        </div><div class="btn-row">${btns}</div></div>`;
+    }
+    let alive = true, timers = [];
+    const mf = el.querySelector(".mock-fit");
+    if (trial.anim === "select-face" && mf) {
+      let k = 0; const seq = [null, 0, null, 0];
+      const tick = () => { if (!alive) return; const s = seq[k++ % seq.length]; mf.innerHTML = mockup({ hl: ["faces", "p2"], selected: s, replay: false }); timers.push(setTimeout(tick, 1300)); };
+      tick();
+    } else if (trial.anim === "press-next" && mf) {
+      const tick = () => { if (!alive) return; const b = mf.querySelector(".next-pill"); if (b) { b.classList.add("btn-pressed"); timers.push(setTimeout(() => b.classList.remove("btn-pressed"), 220)); } timers.push(setTimeout(tick, 1500)); };
+      tick();
+    }
+    (async () => {
+      for (const s of trial.speech) {
+        if (!alive) return;
+        if (s.mock && mf) mf.innerHTML = s.mock;
+        await say(s.key, s.text);
+      }
+      if (alive) el.querySelectorAll("[data-i]").forEach((b) => (b.disabled = false));
+    })();
+    el.querySelectorAll("[data-i]").forEach((btn) => btn.addEventListener("click", () => {
+      if (trial.title_screen) unlockAudio(); alive = false; timers.forEach(clearTimeout); stopAudio();
+      this.jsPsych.finishTrial({ response: trial.buttons[btn.dataset.i] });
+    }));
+  }
+}
+
+// ── 읽어 주는 전환 화면 (최소 2.5초) ──
+class SpokenTransitionPlugin {
+  static info = { name: "spoken-transition", version: "1.0.0",
+    parameters: { lines: { type: ParameterType.HTML_STRING, array: true, default: [] }, key: { type: ParameterType.STRING, default: "" }, min_ms: { type: ParameterType.INT, default: 2500 }, html: { type: ParameterType.HTML_STRING, default: "" } },
+    data: {} };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  async trial(el, trial) {
+    el.innerHTML = trial.html || transitionScreen(trial.lines);
+    const text = trial.html ? plain(trial.html) : trial.lines.join(" ");
+    await Promise.all([say(trial.key, text), wait(trial.min_ms)]);
+    this.jsPsych.finishTrial({});
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   문항 플러그인 (2_제시절차 상황단서 0~4단계)
+   0 빈 화면 1초 → 1 컷1+문장1 → 2 컷1·2+문장2 → 3 컷1~3(빈 얼굴)+질문 → 4 응답(20초)
+   음성이 나오는 동안 반응판은 흐리게 잠김. 다시 듣기는 응답 단계에서 1회, 끝나면 제한시간을 처음부터.
+   ════════════════════════════════════════════════════════════════════════ */
+class EmoItemPlugin {
+  static info = {
+    name: "emo-item", version: "1.0.0",
+    parameters: { item: { type: ParameterType.COMPLEX, default: undefined }, item_index: { type: ParameterType.INT, default: 1 }, total_items: { type: ParameterType.INT, default: 1 } },
+    data: {
+      response: { type: ParameterType.STRING }, correct: { type: ParameterType.BOOL }, omission: { type: ParameterType.BOOL }, false_alarm: { type: ParameterType.BOOL },
+      score: { type: ParameterType.INT }, err_type: { type: ParameterType.STRING }, rt: { type: ParameterType.INT }, decision_time: { type: ParameterType.INT }, total_rt: { type: ParameterType.INT },
+      change_count: { type: ParameterType.INT }, response_history: { type: ParameterType.STRING }, reading_time: { type: ParameterType.INT }, reading_prompt: { type: ParameterType.BOOL },
+      timeout: { type: ParameterType.BOOL }, auto_confirm: { type: ParameterType.BOOL }, valid: { type: ParameterType.BOOL }, events: { type: ParameterType.STRING },
+    },
+  };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+
+  trial(el, trial) {
+    const it = trial.item;
+    // 컷별 문장 묶음: 문장1→컷1, 문장2→컷2, 나머지 문장+질문→컷3
+    const segs = [[], [], []];
+    (it.lines || []).forEach((s, i) => segs[Math.min(i, 2)].push({ key: `${it.code}_${i + 1}`, text: s }));
+    segs[2].push({ key: `${it.code}_q`, text: it.q });
+
+    const progress = CFG.progress(String(trial.item_index).padStart(2, "0"), String(trial.total_items).padStart(2, "0"));
+    const b = it.blank;
+    el.innerHTML = `
+      <div class="math-wrap stage-blank" id="stage">
+        <div class="content-col">
+          <div class="math-header"><div class="math-tag">${CFG.tag}</div>
+            <div class="header-right"><div class="timer-badge" id="timer-badge"></div><div class="math-progress">${progress}</div></div></div>
+          <div class="story-row">${[1, 2, 3].map((p) => `
+            <div class="slot" id="slot${p}"><div class="pic"><img class="cut" src="images/${it.code}_${p}.jpg" alt="" draggable="false">
+              ${p === 3 ? `<img class="fill-face" id="fill-face" alt="" style="left:${b.x}%;top:${b.y}%;width:${b.s}%">` : ""}</div></div>`).join("")}
+          </div>
+          <div class="caption ${SHOW_CAPTION ? "" : "hidden-cap"}" id="caption"></div>
+          <div class="face-panel locked" id="face-panel">${CFG.faces.map((f, i) => `<button class="face-btn" data-face="${i}" aria-label="${f.key}"><img src="${f.file}" alt="" draggable="false"></button>`).join("")}</div>
+          <div class="read-hint" id="read-hint">${READ_HINT}</div><div class="action-row invisible" id="action-row">
+            <button class="replay-btn" id="replay-btn">🔊 ${CFG.listenAgain}</button>
+            <button class="next-pill" id="next-btn" disabled>${CFG.next}</button>
+          </div>
+        </div>
+      </div>`;
+
+    const $ = (id) => el.querySelector("#" + id);
+    const stage = $("stage"), caption = $("caption"), panel = $("face-panel"), actions = $("action-row");
+    const nextBtn = $("next-btn"), replayBtn = $("replay-btn"), badge = $("timer-badge"), fill = $("fill-face");
+    const faceBtns = Array.from(el.querySelectorAll(".face-btn"));
+
+    let t0 = 0, finished = false, windowOpenT = null, timeoutId = null, tickId = null;
+    let response = null, firstSelT = null, firstSelRt = null, replays = 0, audioMs = 0;
+    const history = [], events = [], invalid = new Set();
+    AUDIO.sources.clear();
+    const now = () => Math.round(performance.now() - t0);
+    const log = (name) => events.push(`${name}@${now()}`);
+
+    // 화면 이탈 감시 (문항 진행 중 창 전환·이탈·크기 변경 → valid=false)
+    const onVis = () => { if (document.hidden) { invalid.add("hidden"); log("hidden"); } };
+    const onBlur = () => { invalid.add("blur"); log("blur"); };
+    const onResize = () => { invalid.add("resize"); log("resize"); };
+    document.addEventListener("visibilitychange", onVis); window.addEventListener("blur", onBlur); window.addEventListener("resize", onResize);
+
+    const setCurrent = (p) => [1, 2, 3].forEach((n) => $("slot" + n).classList.toggle("current", n === p));
+    const lock = () => { panel.classList.add("locked"); nextBtn.disabled = true; replayBtn.disabled = true; };
+
+    // 이야기 재생: 컷을 차례로 펼치며(이미 펼쳐진 컷은 유지) 문장을 읽음
+    const playStory = async (isReplay) => {
+      for (let p = 0; p < 3; p++) {
+        const slot = $("slot" + (p + 1));
+        if (!slot.classList.contains("shown")) { slot.classList.add("shown"); log(`panel${p + 1}_onset`); }
+        setCurrent(p + 1);
+        for (const s of segs[p]) {
+          if (finished) return;
+          caption.textContent = s.text;
+          audioMs += await say(s.key, s.text);
+        }
+      }
+      setCurrent(0);
+      log(isReplay ? "replay_end" : "audio_end");
+    };
+
+    const openWindow = () => {
+      if (finished) return;
+      windowOpenT = performance.now(); log("response_window_open");
+      panel.classList.remove("locked"); actions.classList.remove("invisible");
+      replayBtn.disabled = replays >= REPLAY_LIMIT; nextBtn.disabled = response === null;
+      badge.classList.remove("on");
+      clearTimeout(timeoutId); clearInterval(tickId);
+      tickId = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((LIMIT_MS - (performance.now() - windowOpenT)) / 1000));
+        if (remaining <= WARN_SEC && remaining > 0) { badge.textContent = `${CFG.timerIcon} ${remaining}`; badge.classList.add("on"); }
+      }, 200);
+      timeoutId = setTimeout(() => endTrial(true), LIMIT_MS);
+    };
+
+    faceBtns.forEach((btn) => btn.addEventListener("click", () => {
+      if (finished || panel.classList.contains("locked")) return;
+      const i = Number(btn.dataset.face), key = CFG.faces[i].key, tSel = performance.now();
+      if (firstSelT === null) { firstSelT = tSel; firstSelRt = Math.round(tSel - windowOpenT); }
+      log("select_" + key);
+      history.push(`${key}@${Math.round(tSel - windowOpenT)}`);
+      response = key;
+      faceBtns.forEach((x) => x.classList.toggle("selected", x === btn));
+      fill.src = CFG.faces[i].file; fill.classList.remove("on"); void fill.offsetWidth; fill.classList.add("on");
+      nextBtn.disabled = false;
+    }));
+    nextBtn.addEventListener("click", () => { if (phase === "reading") { if (storyDone) storyDone(); return; } if (response !== null) { log("next_press"); endTrial(false); } });
+    replayBtn.addEventListener("click", async () => {
+      if (finished || replays >= REPLAY_LIMIT || panel.classList.contains("locked")) return;
+      replays++; clearTimeout(timeoutId); clearInterval(tickId); badge.classList.remove("on");
+      lock(); log("replay_onset");
+      await playStory(true);
+      openWindow();
+    });
+
+    const endTrial = (timedOut) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeoutId); clearInterval(tickId); stopAudio();
+      document.removeEventListener("visibilitychange", onVis); window.removeEventListener("blur", onBlur); window.removeEventListener("resize", onResize);
+      const endT = performance.now();
+      if (timedOut) log("timeout");
+      const answered = response !== null, autoConfirm = timedOut && answered;
+      if (autoConfirm) log("auto_confirm");
+      const target = it.emotion;
+      let score = 0, errType = null;
+      if (answered) {
+        if (response === target) score = 2;
+        else if (target !== "기쁨" && NEGATIVE.includes(response)) { score = 1; errType = "valence_same"; }
+        else errType = "valence_reverse";
+      }
+      const correct = score === 2, changes = answered ? Math.max(0, history.length - 1) : null;
+      const rt = answered ? firstSelRt : null, decision = answered ? Math.round(endT - firstSelT) : null;
+      this.jsPsych.finishTrial({
+        response: answered ? response : "", correct, omission: !answered, false_alarm: answered && !correct,
+        score, err_type: errType, rt, decision_time: decision, total_rt: answered ? rt + decision : null,
+        change_count: changes, change_count_correct: correct ? changes : null, change_count_false_alarm: answered && !correct ? changes : null,
+        response_history: history.join(";"), reading_time: audioMs, presentation: "text",
+        reading_prompt: prompted, timeout: timedOut && !answered, auto_confirm: autoConfirm,
+        valid: invalid.size === 0, invalid_reason: Array.from(invalid).join("+") || null, events: events.join(";"),
+      });
+    };
+
+    // ── 이야기 화면(음성 없음): 그림 3컷과 이야기 문장을 한 번에 보여 주고, 다 읽으면 '다음' (제한 없음, 읽기 시간 기록)
+    let phase = "story", readingMs = 0, prompted = false, storyDone = null;
+    const readHint = $("read-hint");
+    const storyPhase = async () => {
+      [1, 2, 3].forEach((n) => $("slot" + n).classList.add("shown")); log("story_onset");
+      caption.innerHTML = `<span class="story-text">${it.story}</span>`;
+      readHint.classList.add("on"); actions.classList.remove("invisible"); nextBtn.disabled = false; phase = "reading";
+      const ts = performance.now(), pt = setTimeout(() => { prompted = true; readHint.classList.add("strong"); log("reading_prompt"); }, READ_PROMPT_MS);
+      await new Promise((res) => { storyDone = res; });
+      clearTimeout(pt); readingMs = Math.round(performance.now() - ts); audioMs = readingMs; log("story_next");
+      readHint.classList.remove("on", "strong"); nextBtn.disabled = true;
+      caption.classList.add("has-q"); caption.innerHTML = `<span class="story-text">${it.story}</span><span class="q-text">${it.q}</span>`; log("question_onset");
+      phase = "response";
+    };
+
+    (async () => {
+      await wait(ITI_MS);                       // 0. 빈 화면 1초
+      t0 = performance.now(); log("item_onset");
+      stage.classList.remove("stage-blank");
+      await storyPhase();                       // 1. 이야기 화면 → '다음' (반응판은 흐리게 잠김)
+      openWindow();                             // 4. 응답
+    })();
+  }
+}
+
+/* ── 결과 CSV (셸로 전달) — 열 정의는 source/CSV_FORMAT.md ── */
+const CSV_COLUMNS = [
+  "code_name", "language", "item_index", "item_id", "item_code", "emotion", "valence", "protagonist", "story_draft",
+  "correct_answer", "response", "correct", "omission", "false_alarm", "score", "err_type",
+  "rt", "decision_time", "total_rt", "change_count", "change_count_correct", "change_count_false_alarm", "response_history",
+  "reading_time", "presentation", "reading_prompt", "timeout", "auto_confirm", "valid", "invalid_reason", "events", "administered",
+];
+function csvEscape(v) { if (v === undefined || v === null) return ""; const s = String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function itemMeta(it, idx) {
+  return { item_index: idx, item_id: "EMO_SIT_" + it.code, item_code: it.code, emotion: it.emotion, valence: it.emotion === "기쁨" ? "positive" : "negative",
+    protagonist: it.name, story_draft: false, correct_answer: it.emotion };
+}
+function buildFilteredCSVString() {
+  const rows = jsPsych.data.get().filter({ phase: "emo_item" }).values(), byIndex = {};
+  rows.forEach((r) => { byIndex[r.item_index] = r; });
+  const lines = [CSV_COLUMNS.join(",")];
+  ITEMS.forEach((it, i) => {
+    const idx = i + 1, r = byIndex[idx];
+    const row = r ? { ...r, ...itemMeta(it, idx), administered: true } : { ...itemMeta(it, idx), administered: false };
+    row.code_name = subjectId; row.language = CFG.lang;
+    lines.push(CSV_COLUMNS.map((c) => csvEscape(row[c])).join(","));
+  });
+  return lines.join("\n");
+}
+
+function randomID(len = 10) { const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; let o = ""; for (let i = 0; i < len; i++) o += c[Math.floor(Math.random() * c.length)]; return o; }
+const subjectId = VIT.code() || randomID(10);
+const jsPsych = initJsPsych({ on_finish: () => VIT.finish() });
+
+// 그림 미리 불러오기
+const PRELOAD = [...CFG.faces.map((f) => f.file), ...ITEMS.flatMap((it) => [1, 2, 3].map((p) => `images/${it.code}_${p}.jpg`))];
+PRELOAD.forEach((src) => { const im = new Image(); im.src = src; });
+
+const timeline = [];
+// 0) 타이틀 (시작하기를 눌러야 브라우저가 소리를 허용함)
+timeline.push({ type: InfoScreenPlugin, title_screen: true, buttons: [CFG.startBtn] });
+
+// 1) 지시문 (3_지시문 TASK.instr → 반응판 소개 → 다시 듣기 안내 → 설명 다시 보기/검사하기)
+const S = CFG.instr, instructionBlock = [];
+const instrScreens = [
+  { mock: mockup({ replay: false }) },
+  { mock: mockup({ hl: ["p0", "p1", "p2"], replay: false }) },
+  { mock: mockup({ hl: ["p2"], replay: false }) },
+  { mock: mockup({ hl: ["faces"], replay: false }), anim: "select-face" },
+  { mock: mockup({ hl: ["next"], selected: 0, replay: false }), anim: "press-next" },
+];
+instrScreens.forEach((s, i) => instructionBlock.push({
+  type: InfoScreenPlugin, body_html: S[i], mockup_html: s.mock, anim: s.anim || "", buttons: [CFG.next],
+  speech: [{ key: `instr_${i + 1}`, text: S[i] }],
+}));
+instructionBlock.push({
+  type: InfoScreenPlugin, body_html: CFG.facesIntro.map((x) => x[0]).join(" "), mockup_html: mockup({ replay: false }), buttons: [CFG.next],
+  speech: CFG.facesIntro.map(([text, f], i) => ({ key: `faces_${i}`, text, mock: mockup({ hl: f === null ? [] : ["f" + f], replay: false }) })),
+});
+instructionBlock.push({
+  type: InfoScreenPlugin, body_html: CFG.beginChoice, mockup_html: mockup({ selected: 0 }), buttons: [CFG.replayBtn, CFG.beginBtn],
+  speech: [{ key: "begin_choice", text: CFG.beginChoice }],
+});
+timeline.push({ timeline: instructionBlock, loop_function: (data) => { const v = data.values(); return v[v.length - 1].response === CFG.replayBtn; } });
+timeline.push({ type: SpokenTransitionPlugin, lines: CFG.transition1, key: "transition_1" });
+timeline.push({ type: SpokenTransitionPlugin, lines: CFG.transition2, key: "transition_2" });
+
+// 2) 본문항 20 (연습문항·중지 규칙 없음)
+ITEMS.forEach((item, idx) => timeline.push({
+  type: EmoItemPlugin, item, item_index: idx + 1, total_items: ITEMS.length,
+  data: { phase: "emo_item", item_index: idx + 1 },
+}));
+
+// 3) 종료
+timeline.push({ type: SpokenTransitionPlugin, key: "end", min_ms: 2000,
+  html: `<div class="math-wrap"><div class="end-card"><div class="title-faces"><img src="${CFG.faces[0].file}" alt=""></div><h1>${CFG.endText}</h1></div></div>` });
+
+initAudio().finally(() => jsPsych.run(timeline));
+</script>
+</html>

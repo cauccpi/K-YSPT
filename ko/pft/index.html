@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow">
+<title>그림좌절검사</title>
+<script src="../../vendor/jspsych.js"></script>
+<script src="../../vendor/plugin-html-keyboard-response.js"></script>
+<script src="../../assets/flow.js"></script>
+<link href="../../vendor/jspsych.css" rel="stylesheet" type="text/css" />
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { font-family: 'Noto Sans KR', 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #f4f6fb;
+    display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; }
+  #jspsych-content-wrapper, .jspsych-display-element, #jspsych-content {
+    height: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important;
+    overflow: hidden !important; display: flex !important; align-items: center !important; justify-content: center !important; }
+  button, textarea { font-family: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button:disabled { pointer-events: none !important; cursor: default !important; }
+  .math-wrap { width: 1240px; height: 1010px; box-sizing: border-box; padding: 24px 60px; position: relative;
+    display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; transform-origin: center center; flex-shrink: 0; }
+  .content-col { width: 1120px; margin: 0 auto; }
+  .math-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; min-height: 64px; }
+  .math-tag { font-weight: 700; font-size: 31px; color: #1c3f94; border-left: 6px solid #2554c7; padding-left: 16px; }
+  .header-right { display: flex; align-items: center; gap: 14px; }
+  .math-progress { background: #2554c7; color: #fff; font-weight: 600; font-size: 20px; padding: 12px 26px; border-radius: 26px; }
+  .timer-badge { visibility: hidden; background: #fdecea; color: #c62828; border: 2px solid #f3c6c2; font-weight: 700; font-size: 20px; padding: 8px 20px; border-radius: 24px; min-width: 64px; text-align: center; }
+  .timer-badge.on { visibility: visible; animation: timer-pulse 1s ease-in-out infinite; }
+  @keyframes timer-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  .item-stage { justify-content: center; padding-bottom: 40px; }
+  .stage-blank > * { visibility: hidden; }
+
+  /* ── 장면 그림 + 빈 말풍선(고른 말이 들어감) ── */
+  .scene-wrap { display: flex; justify-content: center; }
+  .scene { position: relative; line-height: 0; border-radius: 16px; overflow: hidden; border: 3px solid #dde6f6; background: #fff; }
+  .scene img { display: block; max-width: 760px; max-height: 500px; }
+  .bubble-fill { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; text-align: center;
+    line-height: 1.3; color: #1c2d5a; font-weight: 700; word-break: keep-all; overflow: hidden; pointer-events: none; }
+  .bubble-fill.q { color: #9aa7be; font-size: 40px; }
+  .bubble-fill.on { animation: pop .25s ease-out; }
+  @keyframes pop { from { opacity: .2; } to { opacity: 1; } }
+  .caption { min-height: 76px; margin: 10px auto 0; max-width: 1100px; text-align: center; font-size: 25px; line-height: 1.45; color: #26324a; font-weight: 600;
+    word-break: keep-all; display: flex; align-items: center; justify-content: center; }
+  .caption.question { color: #1c3f94; font-size: 28px; font-weight: 700; }
+  .opt-row { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
+  .opt-card { width: 364px; min-height: 112px; border-radius: 16px; border: 4px solid #dde6f6; background: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+    cursor: pointer; text-align: left; box-sizing: border-box; visibility: hidden; transition: border-color .15s, opacity .2s; }
+  .opt-card .badge { flex: 0 0 40px; height: 40px; border-radius: 10px; background: #ffd966; color: #333; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+  .opt-card .txt { font-size: 23px; font-weight: 700; color: #1c2d5a; line-height: 1.4; word-break: keep-all; }
+  .opt-card.shown { visibility: visible; }
+  .opt-card.reading { border-color: #f2a33a; box-shadow: 0 0 0 5px #f2a33a33; }
+  .opt-card.selected { border-color: #2554c7; background: #dce8fb; }
+  .opt-row.locked .opt-card { pointer-events: none; }
+  .opt-row.locked .opt-card.shown:not(.reading) { opacity: .55; }
+  .free-row { display: none; justify-content: center; margin-top: 6px; }
+  .free-mode .opt-row { display: none; } .free-mode .free-row { display: flex; }
+  .free-row textarea { width: 900px; height: 104px; border: 3px solid #c3d6ee; border-radius: 16px; padding: 14px 18px; font-size: 24px; line-height: 1.4; resize: none; box-sizing: border-box;
+    -webkit-user-select: text; user-select: text; }
+  .free-row textarea:focus { outline: none; border-color: #2554c7; box-shadow: 0 0 0 3px #2554c722; }
+  .free-row textarea:disabled { background: #f0f3f9; }
+  .action-row { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 20px; min-height: 72px; }
+  .replay-btn { min-width: 220px; padding: 14px 30px; border-radius: 40px; border: 3px solid #2554c7; background: #fff; color: #2554c7; font-weight: 700; font-size: 25px; cursor: pointer; }
+  .replay-btn:disabled { border-color: #c9d4ee; color: #b3c0de; }
+  .next-pill { min-width: 220px; padding: 17px 0; border: none; border-radius: 40px; background: #2554c7; color: #fff; font-weight: 700; font-size: 28px; letter-spacing: 2px; cursor: pointer; }
+  .next-pill:disabled { background: #b9c7ea; }
+  .action-row.invisible { visibility: hidden; }
+  .no-narrate #replay-btn { display: none; }
+
+  /* ── 안내 화면 ── */
+  .info-box { word-break: keep-all; background: #fafbfe; border: 1px solid #e1e6f2; border-radius: 16px; padding: 20px 30px; font-size: 28px; line-height: 1.6; color: #2b2b2b; margin-bottom: 18px; text-align: center; }
+  .info-box b { font-weight: 800; color: #1c3f94; }
+  .mock-fit { border: 2px solid #2554c7; border-radius: 20px; padding: 22px 24px; background: #fff; }
+  .mockup-inert { pointer-events: none; }
+  .mock-scene { width: 420px; height: 280px; margin: 0 auto; border-radius: 12px; overflow: hidden; border: 3px solid #dde6f6; }
+  .mock-scene svg { width: 100%; height: 100%; display: block; }
+  .mock-opts { display: flex; justify-content: center; gap: 12px; margin-top: 16px; }
+  .mock-opt { width: 230px; height: 64px; border-radius: 12px; border: 4px solid #dde6f6; background: #fff; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+  .mock-opt .badge { width: 28px; height: 28px; border-radius: 7px; background: #ffd966; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .mock-opt .line { flex: 1; height: 10px; border-radius: 5px; background: #dde6f6; }
+  .mock-opt.reading { border-color: #f2a33a; } .mock-opt.selected { border-color: #2554c7; background: #dce8fb; }
+  .mock-free { width: 700px; height: 64px; margin: 16px auto 0; border: 3px solid #c3d6ee; border-radius: 12px; background: #fff; }
+  .mock-actions { display: flex; justify-content: center; gap: 20px; margin-top: 16px; }
+  .mock-actions .replay-btn, .mock-actions .next-pill { min-width: 170px; font-size: 21px; padding: 11px 24px; }
+  .highlight { outline: 5px solid #e53935; outline-offset: 4px; }
+  .btn-pressed { transform: scale(0.94); filter: brightness(0.9); transition: transform .12s ease, filter .12s ease; }
+  .btn-row { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; }
+  .next-btn { display: inline-block; min-width: 260px; margin: 0 10px; padding: 16px 44px; white-space: nowrap; border-radius: 40px; font-size: 28px; font-weight: 700;
+    border: 2px solid #2554c7; background: #2554c7; color: #fff; cursor: pointer; line-height: 1.3; }
+  .next-btn.secondary-btn { background: #fff; color: #2554c7; }
+  .next-btn:disabled { background: #b9c7ea; border-color: #b9c7ea; color: #fff; }
+  .sound-hint { text-align: center; color: #7a86a3; font-size: 20px; margin-top: 14px; min-height: 30px; }
+  .title-card { margin: 70px auto 0; width: 900px; background: #fff; border: 3px solid #2554c7; border-radius: 30px; padding: 56px 40px 60px; text-align: center; box-shadow: 0 14px 34px rgba(37,84,199,.12); }
+  .title-pill { display: inline-block; background: #eaf0fd; color: #2554c7; font-weight: 700; font-size: 24px; padding: 8px 26px; border-radius: 30px; }
+  .title-card h1 { font-size: 60px; line-height: 1.25; color: #1c3f94; margin: 26px 0 14px; letter-spacing: -1px; }
+  .title-card .sub { font-size: 26px; line-height: 1.4; color: #657593; margin: 0 0 34px; }
+  .title-card .mock-scene { width: 360px; height: 240px; margin-bottom: 40px; }
+  .transition-stage { position: relative; width: 760px; height: 760px; margin: 60px auto 0; display: flex; align-items: center; justify-content: center; }
+  .transition-cloud { position: absolute; background: #aebfe6; z-index: 0; }
+  .transition-cloud.c1 { width: 230px; height: 200px; top: 30px; right: 60px; border-radius: 55% 45% 50% 50% / 60% 55% 45% 40%; }
+  .transition-cloud.c2 { width: 120px; height: 120px; top: 190px; right: 0; border-radius: 50%; }
+  .transition-cloud.c3 { width: 230px; height: 230px; left: 0; top: 330px; border-radius: 50%; }
+  .transition-circle { position: relative; z-index: 1; width: 600px; height: 600px; border-radius: 50%; background: #fff; border: 10px solid #dde6f6; display: flex; align-items: center; justify-content: center; }
+  .transition-text { max-width: 460px; text-align: center; font-size: 32px; line-height: 1.6; color: #3a4a66; word-break: keep-all; }
+  .transition-text b { color: #26324a; }
+  .transition-badge { position: absolute; z-index: 2; right: 4px; bottom: 4px; width: 130px; height: 130px; border-radius: 50%; background: #4a74c4; box-shadow: 0 0 0 10px #eef3fc; display: flex; align-items: center; justify-content: center; }
+  .transition-badge svg { width: 56px; height: 56px; }
+  .end-card { margin: 300px auto 0; text-align: center; } .end-card h1 { font-size: 50px; color: #1c3f94; }
+  .notice { margin: 260px auto 0; width: 820px; background: #fff; border: 3px solid #e0a95b; border-radius: 24px; padding: 40px; text-align: center; font-size: 26px; line-height: 1.7; color: #6b4a1a; }
+
+  /* ── 음성 없음(문구만): 이야기 화면 안내·문장 표시 ── */
+  #replay-btn { display: none !important; }
+  .read-hint { text-align: center; color: #7a86a3; font-size: 22px; min-height: 32px; margin-top: 10px; visibility: hidden; }
+  .read-hint.on { visibility: visible; }
+  .read-hint.strong { color: #c62828; font-weight: 700; font-size: 25px; }
+  .caption { flex-direction: column; }
+  .caption .story-text { display: block; }
+  .caption .q-text { display: block; color: #1c3f94; font-weight: 700; font-size: 28px; margin-top: 8px; }
+  .caption.has-q .story-text { font-size: .88em; color: #46536e; font-weight: 500; }
+  .caption { font-size: 24px; }
+  .scene img { max-height: 470px; }
+</style>
+</head>
+<body></body>
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   그림좌절검사 (PFT) — YSPT 소검사 4 · 아동용 / 청소년용 / 성인용
+   기준: 「검사 온라인화 시트」 1_개요 · 2_제시절차(그림좌절검사) · 3_지시문 · 4_측정치 · 5_채점 E · 10_그림좌절_보기(초안)
+
+   ■ 판(版) 고르기
+     셸이 주소에 ?pft=auto|child|adolescent|adult 와 &age=만나이 를 붙여 엽니다(⚙ 연구자 설정에서 지정).
+     auto 이면 AGE_RULES(만 나이)로 고릅니다. 나이를 알 수 없으면 DEFAULT_VERSION(아동용).
+   ■ 문항
+     VERSIONS.<판>.items : no = 문항 번호, line = 상대방 대사(그림 속 말풍선과 같은 글), desc = 장면 설명(낭독용, 아동용만),
+       bubble = 그림 속 빈 말풍선 자리(그림 기준 %: 중심 x·y, 너비 w, 높이 h), superego = 초자아 저지 문항,
+       opts = 보기 [{ text, code }] (code = 9요인 기호 E' E e I' I i M' M m → 방향 E/I/M · 유형 O-D/E-D/N-P 는 자동)
+     세 판 모두 선다형(보기 3개). 청소년·성인 보기·장면은 명세 11·12 탭.
+   ■ 음성 없음: 장면 그림과 장면 설명 문장 → '다음' → 질문 + 보기 A~C (2_제시절차)
+   ════════════════════════════════════════════════════════════════════════ */
+
+// 연령 기준 (2026-12-02 결정, 나이로 대신함): 아동용 만 10세 이하 · 청소년용 만 11~18세 · 성인용 만 19세 이상
+const AGE_RULES = [{ version: "child", max: 10 }, { version: "adolescent", min: 11, max: 18 }, { version: "adult", min: 19 }];
+const DEFAULT_VERSION = "child";
+
+const COMMON = { next: "다음", listenAgain: "다시 듣기", timerIcon: "⏱", startBtn: "시작하기", replayBtn: "설명 다시 보기", beginBtn: "검사하기",
+  soundHint: "", letters: ["A", "B", "C"], progress: (i, n) => `문제 ${i} / ${n}` };
+
+const VERSIONS = {
+  child: {
+    label: "아동용", key: "C", tag: "친구는 뭐라고 말할까요?", narrate: false, limitMs: 20000, superego: [11, 22, 23, 24],
+    // 3_지시문 그림좌절검사 TASK.instr
+    instr: [
+      "지금부터 친구에게 여러 가지 일이 생기는 그림을 볼 거예요.",
+      "그림 속 다른 사람이 친구에게 말을 하는데, 친구의 말풍선은 비어 있어요.",
+      "그림과 글을 다 읽었으면 <b>'다음'</b>을 눌러 주세요. 그러면 세 가지 말이 나와요.",
+      "그림 속 친구가 할 것 같은 말 하나를 골라 주세요.",
+      "맞는 답이나 틀린 답은 없어요. <b>가장 먼저 떠오르는 것</b>을 고르면 돼요.",
+      "고른 말은 빈 말풍선에 들어가요. 다 골랐으면 <b>'다음'</b>을 눌러 주세요.",
+    ],
+    beginChoice: "설명을 다시 보고 싶으면 <b>'설명 다시 보기'</b>를,<br>시작하려면 <b>'검사하기'</b>를 눌러 주세요.",
+    transition1: ["제한시간이 지나면", "자동으로 넘어가고,", "다 골랐으면 <b>'다음'</b>을", "누르세요."],
+    transition2: ["<b>가장 먼저 떠오르는 말</b>을", "골라 주세요."],   // 이 소검사만 바꾼 문구 (3_지시문)
+    question: "이 친구는 뭐라고 말할까요?",
+    endText: "잘했어요!<br>이번 활동이 끝났어요.",
+    items: [
+        {"no":1,"cat":"또래·친구","desc":"친구가 지나가다가 아이가 쌓은 블록을 무너뜨렸어요. 일부러 그랬는지는 알 수 없어요.","line":"어? 블록이 무너졌네.","superego":false,"bubble":{"x":73.04,"y":25.75,"w":25.39,"h":18.32},"opts":[{"text":"아! 내 블록 다 무너졌잖아!","code":"E'"},{"text":"내가 길에 블록을 쌓아서 그래.","code":"I"},{"text":"괜찮아, 나중에 다시 쌓으면 되지 뭐.","code":"m"}]},
+        {"no":2,"cat":"또래·친구","desc":"아이가 가지고 놀던 공을 친구가 가져갔어요.","line":"나 이 공 가지고 놀래.","superego":false,"bubble":{"x":81.36,"y":20.13,"w":25.97,"h":19.07},"opts":[{"text":"내가 놀던 공을 왜 가져가! 너 나빠!","code":"E"},{"text":"그럼 나는 다른 장난감 가져와서 놀게.","code":"i"},{"text":"괜찮아, 공 없어도 재밌게 놀 수 있어.","code":"M'"}]},
+        {"no":3,"cat":"또래·친구","desc":"친구들이 놀고 있는 곳에 아이가 다가갔어요.","line":"우리는 우리끼리 놀 거야.","superego":false,"bubble":{"x":75.84,"y":13.69,"w":29.91,"h":17.89},"opts":[{"text":"나도 같이 놀게 해 줘!","code":"e"},{"text":"괜찮아, 나 마침 혼자 그림 그리고 싶었어.","code":"I'"},{"text":"너희끼리 하기로 한 놀이가 있었구나. 그럴 수 있지.","code":"M"}]},
+        {"no":4,"cat":"또래·친구","desc":"아이가 준비물을 가지러 가는데 다른 아이가 앞질러 와서 말했어요.","line":"내가 먼저 가져갈래.","superego":false,"bubble":{"x":70.78,"y":11.95,"w":22.26,"h":18.2},"opts":[{"text":"내가 너무 늦게 와서 그래.","code":"I"},{"text":"조금 기다리면 내 차례가 오겠지.","code":"m"},{"text":"나도 쓰려고 기다렸는데! 이제 내가 쓸 게 없잖아.","code":"E'"}]},
+        {"no":5,"cat":"교사·학교 권위","desc":"아이가 태블릿을 쓰고 있는데 선생님이 다가와 말했어요.","line":"이제 네 차례가 끝났으니 친구에게 줘야 해.","superego":false,"bubble":{"x":76.99,"y":33.3,"w":26.74,"h":21.59},"opts":[{"text":"알겠어요. 친구한테 주고 저는 다른 놀이 할게요.","code":"i"},{"text":"괜찮아요, 저 충분히 했어요.","code":"M'"},{"text":"선생님은 저만 빨리 끝내라고 하세요!","code":"E"}]},
+        {"no":6,"cat":"또래·친구","desc":"놀이터에서 친구가 아이를 밀며 말했어요.","line":"비켜! 길을 막고 있잖아.","superego":false,"bubble":{"x":84.29,"y":19.18,"w":24.13,"h":17.67},"opts":[{"text":"내가 길을 막고 있어서 그래.","code":"I"},{"text":"괜찮아, 하나도 안 아파.","code":"M'"},{"text":"밀지 마! 나한테 사과해!","code":"e"}]},
+        {"no":7,"cat":"또래·친구","desc":"아이가 학습지 문제를 풀고 있는데 친구가 손가락으로 가리키며 말했어요.","line":"너는 그것도 못하니?","superego":false,"bubble":{"x":79.49,"y":18.15,"w":29.75,"h":19.32},"opts":[{"text":"못할 수도 있지, 별거 아니야.","code":"M'"},{"text":"너는 맨날 놀리기만 하잖아! 진짜 나빠!","code":"E"},{"text":"내가 더 연습해서 잘하게 될 거야.","code":"i"}]},
+        {"no":8,"cat":"또래·친구","desc":"아이가 친구에게 빌려준 장난감 자동차를 돌려 달라고 하자 친구가 말했어요.","line":"나 아직 더 쓸 거야.","superego":false,"bubble":{"x":78.61,"y":20.06,"w":29.4,"h":20.17},"opts":[{"text":"더 쓰고 싶을 수도 있지, 괜찮아.","code":"M"},{"text":"내 거니까 지금 돌려줘!","code":"e"},{"text":"잘됐다, 나도 지금 다른 거 하려던 참이었어.","code":"I'"}]},
+        {"no":9,"cat":"또래·친구","desc":"친구가 아이의 인형을 가지고 놀다가 말했어요.","line":"미안해, 실수로 망가뜨렸어.","superego":false,"bubble":{"x":71.9,"y":15.04,"w":27.48,"h":18.64},"opts":[{"text":"괜찮아, 조금 망가진 건 별거 아니야.","code":"M'"},{"text":"왜 내 인형을 망가뜨려! 다시는 안 빌려줄 거야!","code":"E"},{"text":"괜찮아, 내가 고쳐 볼게.","code":"i"}]},
+        {"no":10,"cat":"또래·친구","desc":"그림을 그리다가 아이가 친구에게 크레파스를 빌려 달라고 했어요.","line":"안 빌려줄 거야. 내가 쓸 거야.","superego":false,"bubble":{"x":80.12,"y":20.97,"w":29.15,"h":19.07},"opts":[{"text":"그거 없으면 나 그림 못 그리잖아!","code":"E'"},{"text":"그럼 내가 선생님께 빌려 달라고 할게.","code":"i"},{"text":"혼자 쓰고 싶을 때도 있지.","code":"M"}]},
+        {"no":11,"cat":"또래·친구","desc":"친구가 교실을 어질러 놓고 선생님께 말했어요.","line":"선생님, 얘가 그랬어요.","superego":true,"bubble":{"x":82.47,"y":25.41,"w":23.42,"h":16.74},"opts":[{"text":"내가 안 했어! 네가 어질러 놓고 왜 나한테 그래!","code":"E"},{"text":"선생님, 제가 같이 치울게요.","code":"i"},{"text":"이 정도는 별거 아니에요.","code":"M'"}]},
+        {"no":12,"cat":"부모·가족","desc":"아이가 태블릿으로 게임을 하고 있는데 엄마가 말했어요.","line":"약속한 시간이 끝났으니 이제 그만해야 해.","superego":false,"bubble":{"x":84.88,"y":22,"w":27.35,"h":27},"opts":[{"text":"조금만 더 하게 해 주세요!","code":"e"},{"text":"잘됐다, 저도 좀 쉬고 싶었어요.","code":"I'"},{"text":"약속한 거니까 어쩔 수 없죠.","code":"M"}]},
+        {"no":13,"cat":"또래·친구","desc":"아이가 퍼즐을 맞추다가 잘못 끼우자 친구가 웃으며 말했어요.","line":"또 틀렸네! 그것도 못해?","superego":false,"bubble":{"x":77.1,"y":21.78,"w":29.91,"h":20.59},"opts":[{"text":"괜찮아, 틀린 걸 알게 돼서 오히려 좋아.","code":"I'"},{"text":"다음에는 잘 맞출 수 있겠지.","code":"m"},{"text":"너도 틀릴 때 있으면서 왜 놀려!","code":"E"}]},
+        {"no":14,"cat":"또래·친구","desc":"모둠 활동에서 아이가 의견을 말하자 친구가 말했어요.","line":"네 생각은 재미없어. 다른 걸 하자.","superego":false,"bubble":{"x":73.27,"y":19.87,"w":23.93,"h":16.67},"opts":[{"text":"그래, 사실 네 생각이 더 재밌을 것 같아.","code":"I'"},{"text":"서로 좋아하는 게 다를 수 있지.","code":"M"},{"text":"내 생각도 한 번 해 보자!","code":"e"}]},
+        {"no":15,"cat":"또래·친구","desc":"함께 놀기로 했던 친구가 말했어요.","line":"미안, 오늘은 다른 친구랑 놀 거야.","superego":false,"bubble":{"x":83.66,"y":18.51,"w":24.49,"h":15.16},"opts":[{"text":"내가 재미없게 해서 그런가 봐.","code":"I"},{"text":"다음에 같이 놀면 되지.","code":"m"},{"text":"나랑 놀기로 했잖아! 오늘 놀 사람이 없어졌어.","code":"E'"}]},
+        {"no":16,"cat":"또래·친구","desc":"만들기를 하다가 아이가 친구에게 도와 달라고 했어요.","line":"싫어. 네가 혼자 해.","superego":false,"bubble":{"x":75.34,"y":16.28,"w":32.57,"h":20.79},"opts":[{"text":"조금 있으면 나도 할 수 있게 되겠지.","code":"m"},{"text":"너는 왜 맨날 안 도와줘!","code":"E"},{"text":"괜찮아, 혼자 해 보는 것도 재밌어.","code":"I'"}]},
+        {"no":17,"cat":"부모·가족","desc":"아이가 숙제를 끝내고 놀려고 하는데 엄마가 틀린 부분을 가리키며 말했어요.","line":"여기는 다시 풀고 나서 놀아야 해.","superego":false,"bubble":{"x":86.18,"y":19.06,"w":23.78,"h":25.81},"opts":[{"text":"틀린 건 고쳐야 하는 거니까요.","code":"M"},{"text":"같이 풀어 주세요!","code":"e"},{"text":"다시 풀면 더 잘 알게 되니까 좋아요.","code":"I'"}]},
+        {"no":18,"cat":"또래·친구","desc":"아이가 친구와 달리기 시합을 했어요. 친구가 말했어요.","line":"내가 이겼다! 너는 졌어.","superego":false,"bubble":{"x":82.2,"y":19.75,"w":27.14,"h":20.37},"opts":[{"text":"다음 판에는 누가 이길지 모르지.","code":"m"},{"text":"아, 졌잖아! 너무 아깝다!","code":"E'"},{"text":"내가 너무 느리게 뛰어서 졌어.","code":"I"}]},
+        {"no":19,"cat":"교사·학교 권위","desc":"아이가 학습지를 끝냈는데 선생님이 말했어요.","line":"틀렸어. 처음부터 다시 해 보렴.","superego":false,"bubble":{"x":78.35,"y":26.72,"w":33.42,"h":20.15},"opts":[{"text":"선생님이 처음에 제대로 안 알려 주셨잖아요!","code":"E"},{"text":"네, 제가 처음부터 다시 해 볼게요.","code":"i"},{"text":"괜찮아요, 별거 아니에요.","code":"M'"}]},
+        {"no":20,"cat":"교사·학교 권위","desc":"두 아이가 함께 활동했는데 선생님이 다른 아이에게만 스티커를 주며 말했어요.","line":"잘했어. 스티커는 이 친구만 줄게.","superego":false,"bubble":{"x":83.07,"y":24.71,"w":27.77,"h":16.96},"opts":[{"text":"선생님, 저도 같이 했으니까 스티커 주세요!","code":"e"},{"text":"괜찮아요, 저는 스티커를 별로 안 좋아해요.","code":"I'"},{"text":"친구가 더 잘했나 봐요. 그럴 수 있죠.","code":"M"}]},
+        {"no":21,"cat":"부모·가족","desc":"아끼던 장난감이 망가져 아이가 울고 있는데 아빠가 말했어요.","line":"그만 울어. 그 정도는 별일 아니야.","superego":false,"bubble":{"x":85.5,"y":40.38,"w":28.56,"h":26.7},"opts":[{"text":"저한테는 별일이란 말이에요! 제 장난감이 망가졌잖아요!","code":"E'"},{"text":"제가 너무 크게 울었나 봐요.","code":"I"},{"text":"시간이 지나면 괜찮아지겠죠.","code":"m"}]},
+        {"no":22,"cat":"교사·학교 권위","desc":"여러 아이가 함께 떠들었는데 선생님이 아이에게만 말했어요.","line":"왜 너만 규칙을 지키지 않니?","superego":true,"bubble":{"x":81.91,"y":23.98,"w":31.3,"h":22.89},"opts":[{"text":"죄송해요, 이제부터 조용히 할게요.","code":"i"},{"text":"다들 조금씩 떠든 건데 별일 아니에요.","code":"M'"},{"text":"다른 애들도 떠들었는데 왜 저만 혼내세요!","code":"E"}]},
+        {"no":23,"cat":"또래·친구","desc":"아이가 실수로 친구의 그림에 물을 쏟았어요. 친구가 말했어요.","line":"네가 내 그림을 망쳤잖아!","superego":true,"bubble":{"x":81.52,"y":13.47,"w":31.33,"h":20.79},"opts":[{"text":"아이고, 미안해. 너무 창피하다.","code":"I'"},{"text":"마르면 괜찮아질 거야.","code":"m"},{"text":"네가 그림을 거기 둬서 그런 거잖아!","code":"E"}]},
+        {"no":24,"cat":"또래·친구","desc":"아이가 친구에게 빌린 연필을 잃어버렸어요. 친구가 말했어요.","line":"내가 빌려준 연필 어디 있어?","superego":true,"bubble":{"x":78.21,"y":20.09,"w":32.63,"h":21.29},"opts":[{"text":"미안해, 내가 잃어버렸어.","code":"I"},{"text":"별거 아니야, 어딘가 있을 거야.","code":"M'"},{"text":"같이 찾아 줘.","code":"e"}]},
+        {"no":25,"cat":"기타","desc":"활동을 마친 아이에게 선생님이 원하지 않던 선물을 주며 말했어요.","line":"열심히 했으니 이걸 선물로 줄게.","superego":false,"bubble":{"x":77.98,"y":25.22,"w":32.23,"h":21.41},"opts":[{"text":"선생님 마음이 고마워요. 고맙습니다.","code":"M"},{"text":"이건 제가 갖고 싶던 게 아니잖아요!","code":"E'"},{"text":"고맙습니다. 다음엔 제가 갖고 싶은 걸 미리 말할게요.","code":"i"}]},
+    ],
+  },
+  adolescent: {
+    label: "청소년용", key: "T", tag: "주인공은 뭐라고 말할까요?", narrate: false, limitMs: 20000, superego: [1, 4, 5, 6, 8, 17, 18],
+    // 청소년용(초등 5학년~고등학생): 3_지시문 · 11_그림좌절_청소년(초안) — 보기·초자아 문항은 초안
+    instr: [
+      "지금부터 여러 가지 일이 생기는 그림을 볼 거예요.",
+      "그림 속 한 사람이 주인공에게 말을 하는데, 주인공의 말풍선은 비어 있어요.",
+      "그림과 글을 다 읽었으면 <b>'다음'</b>을 눌러 주세요. 그러면 세 가지 말이 나와요.",
+      "주인공이 할 것 같은 말 하나를 골라 주세요.",
+      "맞는 답이나 틀린 답은 없어요. <b>가장 먼저 떠오르는 것</b>을 고르면 돼요.",
+      "고른 말은 빈 말풍선에 들어가요. 다 골랐으면 <b>'다음'</b>을 눌러 주세요.",
+    ],
+    beginChoice: "설명을 다시 보려면 <b>'설명 다시 보기'</b>를,<br>시작하려면 <b>'검사하기'</b>를 눌러 주세요.",
+    transition1: ["제한시간이 지나면", "자동으로 넘어가고,", "다 골랐으면 <b>'다음'</b>을", "누르세요."],
+    transition2: ["<b>가장 먼저 떠오르는 말</b>을", "골라 주세요."],
+    question: "주인공은 뭐라고 말할까요?",
+    endText: "수고하셨습니다.<br>이번 검사가 끝났습니다.",
+    items: [
+        {"no":1,"cat":"부모·가족","desc":"학생이 시험을 망친 시험지를 보여 드리자 어머니가 손가락질하며 말했어요.","line":"시험을 이렇게 못 보다니, 제정신이니?","superego":true,"bubble":{"x":82.94,"y":32.42,"w":23.44,"h":25.78},"opts":[{"text":"저도 열심히 했는데 왜 맨날 혼내기만 하세요!","code":"E"},{"text":"다음 시험은 제가 계획 세워서 제대로 준비할게요.","code":"i"},{"text":"이번 시험이 좀 어려웠던 거라 크게 걱정 안 하셔도 돼요.","code":"M'"}]},
+        {"no":2,"cat":"또래·친구","desc":"비 온 뒤 길을 걷는 학생 옆으로 친구가 자전거를 타고 지나가며 흙탕물을 튀기고 멈춰 섰어요.","line":"미안해, 내가 조심했어야 했는데…","superego":false,"bubble":{"x":85.22,"y":18.85,"w":24.87,"h":24.8},"opts":[{"text":"괜찮아, 화장실 가서 내가 닦으면 돼.","code":"i"},{"text":"못 봤으면 어쩔 수 없지.","code":"M"},{"text":"아, 옷 다 젖었잖아! 이거 입고 어떻게 다녀.","code":"E'"}]},
+        {"no":3,"cat":"또래·친구","desc":"같이 놀자는 학생의 말에 친구들이 거절했어요.","line":"미안, 오늘은 우리끼리 만나기로 했어.","superego":false,"bubble":{"x":22.53,"y":14.45,"w":34.64,"h":20.31},"opts":[{"text":"너희끼리 정한 약속이 있었구나. 그럴 수 있지.","code":"M"},{"text":"나도 끼워 줘. 다음엔 나도 꼭 불러 줘.","code":"e"},{"text":"괜찮아, 나도 마침 집에서 쉬고 싶었어.","code":"I'"}]},
+        {"no":4,"cat":"또래·친구","desc":"친구와의 약속에 학생이 한 시간 늦게 도착하자 친구가 말했어요.","line":"우리 한 시간 전에 만나기로 했잖아.","superego":true,"bubble":{"x":28.45,"y":15.04,"w":32.94,"h":20.31},"opts":[{"text":"버스가 안 와서 그런 걸 나보고 어쩌라고!","code":"E"},{"text":"미안해, 오늘 밥은 내가 살게.","code":"i"},{"text":"그래도 영화 시간에는 안 늦었잖아.","code":"M'"}]},
+        {"no":5,"cat":"또래·친구","desc":"조별과제를 준비하던 중 친구가 학생이 맡은 부분을 확인하며 말했어요.","line":"네가 맡은 부분 아직 안 했지?","superego":true,"bubble":{"x":26.3,"y":15.04,"w":31.51,"h":19.53},"opts":[{"text":"아, 들켰네… 진짜 민망하다.","code":"I'"},{"text":"아직 마감까지 시간 있으니까 그 안에 끝날 거야.","code":"m"},{"text":"너도 네 부분 다 안 했으면서 왜 나한테만 그래!","code":"E"}]},
+        {"no":6,"cat":"교사·학교 권위","desc":"다른 학생들도 함께 떠들고 있었는데 선생님이 학생만 콕 집어 말했어요.","line":"너, 수업시간에 그만 이야기해.","superego":true,"bubble":{"x":81.58,"y":25,"w":30.86,"h":19.14},"opts":[{"text":"잠깐 얘기한 거라 별일 아니에요.","code":"M'"},{"text":"선생님, 다른 애들한테도 같이 말씀해 주세요.","code":"e"},{"text":"죄송합니다, 제가 떠든 건 맞아요.","code":"I"}]},
+        {"no":7,"cat":"부모·가족","desc":"어머니가 학생의 휴대전화를 들여다보며 물었어요.","line":"이 친구랑 무슨 얘기한 거야?","superego":false,"bubble":{"x":80.34,"y":24.22,"w":32.55,"h":19.53},"opts":[{"text":"제 휴대폰을 보시면 저는 비밀이 하나도 없잖아요!","code":"E'"},{"text":"제가 평소에 얘기를 잘 안 해서 그런 거죠.","code":"I"},{"text":"나중에 제가 먼저 다 얘기해 드릴게요.","code":"m"}]},
+        {"no":8,"cat":"부모·가족","desc":"학생이 정해진 시간보다 늦게 돌아오자 어머니가 나무랐어요.","line":"몇 시까지 들어오기로 했었지?","superego":true,"bubble":{"x":17.77,"y":16.5,"w":28.78,"h":18.55},"opts":[{"text":"죄송해요, 다음부터는 늦을 것 같으면 미리 전화할게요.","code":"i"},{"text":"삼십 분밖에 안 늦었고 별일도 없었어요.","code":"M'"},{"text":"다른 애들은 다 더 늦게 들어가요! 우리 집만 너무 일러요.","code":"E"}]},
+        {"no":9,"cat":"또래·친구","desc":"친구가 학생과 같이 찍은 사진을 보여 주며 말했어요. 말한 의도는 분명하지 않아요.","line":"너 되게 웃기게 나왔다.","superego":false,"bubble":{"x":21.22,"y":14.45,"w":32.81,"h":19.92},"opts":[{"text":"다음에 다시 찍으면 잘 나오겠지.","code":"m"},{"text":"너는 꼭 그렇게 놀리더라.","code":"E"},{"text":"그러게, 나도 보니까 웃기네.","code":"I'"}]},
+        {"no":10,"cat":"또래·친구","desc":"친구들이 휴대전화로 채팅을 하며 웃고 있다가 학생이 다가오자 말했어요.","line":"아, 그 단톡방에는 너 안 들어와 있었네.","superego":false,"bubble":{"x":19.86,"y":14.45,"w":32.42,"h":20.7},"opts":[{"text":"지금이라도 나 초대해 줘.","code":"e"},{"text":"내가 요즘 너희랑 잘 안 어울려서 그런가 봐.","code":"I"},{"text":"괜찮아, 단톡방 하나쯤 없어도 상관없어.","code":"M'"}]},
+        {"no":11,"cat":"이성 관계","desc":"학생이 좋아하는 친구에게 마음을 표현하자 상대가 말했어요.","line":"미안한데 나는 그냥 친구로 지내고 싶어.","superego":false,"bubble":{"x":78.39,"y":16.6,"w":34.9,"h":20.7},"opts":[{"text":"알겠어. 그럼 친구로 계속 잘 지내 보자.","code":"i"},{"text":"네 마음이 그렇다면 어쩔 수 없지.","code":"M"},{"text":"그 말 들으니까 너무 속상하다.","code":"E'"}]},
+        {"no":12,"cat":"부모·가족","desc":"찬장에서 간식을 찾고 있는 학생에게 어머니가 말했어요.","line":"거기 있던 간식은 네 오빠한테 줬단다.","superego":false,"bubble":{"x":69.01,"y":27.25,"w":28.65,"h":17.77},"opts":[{"text":"다음에 사 오시면 그때 먹을게요.","code":"m"},{"text":"왜 맨날 오빠만 챙겨 주세요!","code":"E"},{"text":"괜찮아요, 마침 배 별로 안 고팠어요.","code":"I'"}]},
+        {"no":13,"cat":"부모·가족","desc":"매장에서 최신 스마트폰을 구경하며 사고 싶어 하는 학생에게 아버지가 말했어요.","line":"그건 너무 비싼 것 같구나.","superego":false,"bubble":{"x":36.07,"y":22.85,"w":29.95,"h":20.7},"opts":[{"text":"그래도 이번엔 꼭 사 주세요.","code":"e"},{"text":"제가 너무 비싼 걸 골랐네요.","code":"I"},{"text":"지금 폰도 아직 쓸 만해요.","code":"M'"}]},
+        {"no":14,"cat":"또래·친구","desc":"농구장에서 농구복을 입은 친구가 공을 들고 학생에게 말했어요.","line":"너 농구 잘 못하지 않아?","superego":false,"bubble":{"x":78.71,"y":22.75,"w":26.17,"h":17.77},"opts":[{"text":"응, 사실 나 농구 진짜 못해. 그래도 재밌어.","code":"I'"},{"text":"잘하는 사람도 있고 못하는 사람도 있는 거지.","code":"M"},{"text":"그럼 같이 연습 좀 시켜 줘.","code":"e"}]},
+        {"no":15,"cat":"부모·가족","desc":"방에서 음악을 틀고 있는 학생에게 아버지가 방문을 열고 말했어요.","line":"엄마가 주무시려고 하니까 조용히 해라.","superego":false,"bubble":{"x":29.36,"y":19.92,"w":25.13,"h":15.62},"opts":[{"text":"엄마 일어나시면 그때 다시 들을게요.","code":"m"},{"text":"지금 제일 좋아하는 노래 듣고 있었는데 아쉬워요.","code":"E'"},{"text":"제가 소리를 너무 크게 틀었네요.","code":"I"}]},
+        {"no":16,"cat":"또래·친구","desc":"계단에서 넘어져 앉아 있는 학생에게 지나가던 친구가 다가와 물었어요.","line":"괜찮아? 다쳤어?","superego":false,"bubble":{"x":85.35,"y":34.47,"w":26.17,"h":18.55},"opts":[{"text":"아, 무릎 너무 아파. 이거 피 나는 거 아니야?","code":"E'"},{"text":"내가 계단에서 장난치다가 그랬어.","code":"I"},{"text":"조금 앉아 있으면 괜찮아질 거야.","code":"m"}]},
+        {"no":17,"cat":"교사·학교 권위","desc":"수업이 시작된 교실 문을 열고 뛰어 들어오는 학생에게 선생님이 말했어요.","line":"너 늦었구나.","superego":true,"bubble":{"x":37.37,"y":17.19,"w":21.88,"h":15.23},"opts":[{"text":"죄송해요, 내일부터 일찍 나올게요.","code":"i"},{"text":"조금밖에 안 늦었어요.","code":"M'"},{"text":"버스가 늦게 와서 그런 거예요, 제 잘못 아니에요.","code":"E"}]},
+        {"no":18,"cat":"또래·친구","desc":"교실 복도에서 화가 난 친구가 학생에게 손가락질을 하며 소리쳤어요.","line":"이 거짓말쟁이!","superego":true,"bubble":{"x":26.04,"y":16.7,"w":31.51,"h":22.46},"opts":[{"text":"조금 진정되면 다시 얘기해 보자.","code":"m"},{"text":"나 거짓말 안 했어! 네가 잘못 안 거잖아.","code":"E"},{"text":"그렇게 생각하게 해서 너무 미안하고 민망해.","code":"I'"}]},
+        {"no":19,"cat":"기타","desc":"도서관 대출 창구에서 여러 권의 책을 빌리려는 학생에게 사서가 말했어요.","line":"미안하지만, 도서관 규정상 2권까지만 빌릴 수 있어.","superego":false,"bubble":{"x":32.62,"y":10.74,"w":23.83,"h":19.14},"opts":[{"text":"이번만 세 권 빌려 주시면 안 될까요?","code":"e"},{"text":"오히려 잘됐어요, 두 권이면 다 읽을 수 있을 것 같아요.","code":"I'"},{"text":"규정이면 어쩔 수 없죠.","code":"M"}]},
+        {"no":20,"cat":"또래·친구","desc":"축구 경기가 끝나고 운동장에 앉아 있는 학생에게 팀원 친구가 사과했어요.","line":"미안, 나 때문에 졌네.","superego":false,"bubble":{"x":26.43,"y":16.6,"w":32.55,"h":22.27},"opts":[{"text":"아니야, 나도 실수 많이 했어.","code":"I"},{"text":"다음 경기에서 이기면 되지.","code":"m"},{"text":"아, 진짜 아깝다. 이길 수 있었는데!","code":"E'"}]},
+        {"no":21,"cat":"또래·친구","desc":"약속 장소에서 기다리고 있는 학생에게 친구가 전화를 걸어 말했어요.","line":"미안, 나 약속에 못 갈 것 같아.","superego":false,"bubble":{"x":74.02,"y":18.65,"w":31.64,"h":22.85},"opts":[{"text":"사정이 있으면 어쩔 수 없지.","code":"M"},{"text":"벌써 약속 장소에 와 있는데, 난 어떡하라고!","code":"E'"},{"text":"그럼 나 혼자 구경하다가 갈게.","code":"i"}]},
+        {"no":22,"cat":"또래·친구","desc":"교실 책상 위 학생의 노트에 음료를 쏟은 친구가 곤란한 표정으로 말했어요.","line":"미안해. 내가 실수로 쏟아 버려서…","superego":false,"bubble":{"x":29.56,"y":16.02,"w":30.99,"h":21.09},"opts":[{"text":"아, 노트 다 젖었잖아! 필기한 거 다 번졌어.","code":"E'"},{"text":"내가 휴지 가져와서 닦을게.","code":"i"},{"text":"실수로 그런 건데 어쩔 수 없지.","code":"M"}]},
+        {"no":23,"cat":"또래·친구","desc":"학교 축제 준비위원회에서 대표를 맡고 싶던 학생에게 다른 학생이 손을 저으며 말했어요.","line":"이번 대표는 다른 학생이 맡기로 했어.","superego":false,"bubble":{"x":29.69,"y":14.65,"w":30.73,"h":19.92},"opts":[{"text":"내가 준비가 부족했나 봐.","code":"I"},{"text":"대표가 아니어도 축제 준비는 할 수 있으니까 괜찮아.","code":"M'"},{"text":"왜 그렇게 정했는지 이유를 알려 줘.","code":"e"}]},
+    ],
+  },
+  adult: {
+    label: "성인용", key: "A", tag: "주인공은 뭐라고 대답할까요?", narrate: false, limitMs: 20000, superego: [1, 4, 6, 9, 15, 16, 18, 20],
+    // 성인용(만 19세 이상): 3_지시문 · 12_그림좌절_성인(초안) — 보기·초자아 문항은 초안
+    instr: [
+      "다음 그림에서는 한 사람이 주인공에게 말을 겁니다. 주인공의 말풍선은 비어 있습니다.",
+      "그림과 설명을 다 읽은 뒤 <b>'다음'</b>을 누르면 세 가지 대답이 나옵니다.",
+      "주인공이 했을 것 같은 대답을 하나 고르십시오.",
+      "정답은 없습니다. <b>가장 먼저 떠오르는 것</b>을 고르면 됩니다.",
+      "고른 대답은 빈 말풍선에 들어갑니다. 다 골랐으면 <b>'다음'</b>을 누르십시오.",
+    ],
+    beginChoice: "설명을 다시 보시려면 <b>'설명 다시 보기'</b>를,<br>시작하시려면 <b>'검사하기'</b>를 눌러 주십시오.",
+    transition1: ["제한시간이 지나면", "자동으로 넘어갑니다.", "다 고르셨으면 <b>'다음'</b>을", "눌러 주십시오."],
+    transition2: ["<b>가장 먼저 떠오르는 대답</b>을", "고르십시오."],
+    question: "주인공은 뭐라고 대답할까요?",
+    endText: "수고하셨습니다.<br>이번 검사가 끝났습니다.",
+    items: [
+        {"no":1,"cat":"또래·친구","desc":"주인공이 실수로 화병을 깨뜨리자 함께 있던 사람이 화를 내며 말했습니다.","line":"내가 얼마나 아끼는 건지 알아?","superego":true,"bubble":{"x":82.68,"y":20.12,"w":22.4,"h":23.05},"opts":[{"text":"선반 끝에 놓여 있어서 그런 거잖아.","code":"E"},{"text":"정말 미안해. 똑같은 걸로 구해 볼게.","code":"i"},{"text":"다행히 크게 깨진 건 아니라 붙이면 될 것 같아.","code":"M'"}]},
+        {"no":2,"cat":"또래·친구","desc":"극장에서 앞사람의 큰 모자 때문에 화면이 가려지자 함께 온 사람이 말했습니다.","line":"너 하나도 안 보이겠다…","superego":false,"bubble":{"x":82.55,"y":23.14,"w":23.96,"h":23.24},"opts":[{"text":"제가 자리를 옮겨 볼게요.","code":"i"},{"text":"공연 보다 보면 그럴 수도 있죠.","code":"M"},{"text":"네, 무대가 하나도 안 보여서 답답하네요.","code":"E'"}]},
+        {"no":3,"cat":"또래·친구","desc":"역까지 태워 주기로 한 친구의 차가 고장 나 주인공이 기차를 놓치자 친구가 말했습니다.","line":"미안해. 내 차가 고장 나서 네가 기차를 놓쳤네.","superego":false,"bubble":{"x":79.4,"y":21.1,"w":22.1,"h":23.4},"opts":[{"text":"내일 첫 기차 타면 되지, 하루 늦게 가지 뭐.","code":"m"},{"text":"오늘 꼭 가야 했는데, 다음 열차는 내일이잖아!","code":"E'"},{"text":"내가 좀 더 일찍 출발하자고 했어야 했는데.","code":"I"}]},
+        {"no":4,"cat":"서비스","desc":"시계점 직원인 주인공에게 손님이 고장 난 시계를 내밀며 화를 냈습니다.","line":"이게 벌써 세 번째라고요.","superego":true,"bubble":{"x":82.45,"y":15.67,"w":27.71,"h":20.17},"opts":[{"text":"손님께서 험하게 쓰셔서 그런 거 아닌가요?","code":"E"},{"text":"이번엔 제가 책임지고 확실히 고쳐 드리겠습니다.","code":"i"},{"text":"작은 부품 문제라 금방 고칠 수 있어요.","code":"M'"}]},
+        {"no":5,"cat":"서비스","desc":"도서관에서 책을 여러 권 빌리려는 주인공에게 사서가 말했습니다.","line":"죄송하지만, 도서관 규정상 2권까지만 대출이 가능해요.","superego":false,"bubble":{"x":32.49,"y":10.64,"w":23.57,"h":18.95},"opts":[{"text":"오히려 잘됐네요, 두 권이면 충분히 읽을 수 있겠어요.","code":"I'"},{"text":"규정이면 어쩔 수 없죠.","code":"M"},{"text":"꼭 필요한 자료라서요, 이번만 세 권 빌려 주시면 안 될까요?","code":"e"}]},
+        {"no":6,"cat":"서비스","desc":"카페에서 주인공이 음료를 입맛에 맞게 바꿔 달라고 하자 직원이 언짢은 표정으로 말했습니다.","line":"입맛이 너무 까다로우신 거 아니에요? 그렇게는 힘들어요.","superego":true,"bubble":{"x":30.53,"y":15.62,"w":26.17,"h":19.14},"opts":[{"text":"주문만 제대로 나오면 괜찮아요.","code":"m"},{"text":"손님한테 그렇게 말씀하시면 안 되죠.","code":"E"},{"text":"제가 번거롭게 해 드렸네요, 민망하네요.","code":"I'"}]},
+        {"no":7,"cat":"또래·친구","desc":"지인이 주인공에게 웃으며 말했습니다.","line":"네 여자친구가 나보고 댄스 파티에 오라던데?","superego":false,"bubble":{"x":28.71,"y":18.75,"w":29.56,"h":23.83},"opts":[{"text":"다음부터는 나한테 먼저 물어봐 달라고 전해 줘.","code":"e"},{"text":"내가 요즘 바빠서 신경을 못 써서 그렇지.","code":"I"},{"text":"파티 한 번 같이 가는 건 별일 아니지.","code":"M'"}]},
+        {"no":8,"cat":"서비스","desc":"비 오는 날 전당포에 맡겨 둔 우산을 찾으러 간 주인공에게 직원이 말했습니다.","line":"오후에 매니저가 도착할 때까지 기다리셔야 해요.","superego":false,"bubble":{"x":30.47,"y":21.29,"w":28.12,"h":20.7},"opts":[{"text":"그럼 제가 기다렸다가 받아 갈게요.","code":"i"},{"text":"규칙이 그렇다면 어쩔 수 없죠.","code":"M"},{"text":"비가 이렇게 오는데 우산 없이 어떻게 가요!","code":"E'"}]},
+        {"no":9,"cat":"또래·친구","desc":"친구가 주인공에게 손가락질하며 소리쳤어요.","line":"이 거짓말쟁이!","superego":true,"bubble":{"x":26.11,"y":16.8,"w":31.9,"h":22.66},"opts":[{"text":"오해가 있는 것 같은데, 차분히 얘기하면 풀릴 거야.","code":"m"},{"text":"거짓말 안 했어. 네가 잘못 안 거야.","code":"E"},{"text":"그렇게 생각하게 했다니 정말 민망하다.","code":"I'"}]},
+        {"no":10,"cat":"낯선 사람","desc":"새벽 2시에 전화가 와서 받자 파티 중인 모르는 사람이 말했습니다.","line":"어머, 죄송해요. 잘못 걸어버렸어요!","superego":false,"bubble":{"x":78.58,"y":19.73,"w":32.16,"h":24.61},"opts":[{"text":"새벽에 이렇게 깨우시면 어떡해요!","code":"E'"},{"text":"제가 전화기를 무음으로 안 해 둔 탓이죠.","code":"I"},{"text":"괜찮습니다, 다시 자면 되죠.","code":"m"}]},
+        {"no":11,"cat":"낯선 사람","desc":"보관소에 맡긴 모자를 찾으려는 주인공에게 직원이 말했습니다.","line":"어떤 사람이 본인 게 아니라 당신 모자를 쓰고 갔어요.","superego":false,"bubble":{"x":27.8,"y":14.16,"w":33.2,"h":22.07},"opts":[{"text":"괜찮아요, 마침 새 모자를 사려던 참이었어요.","code":"I'"},{"text":"헷갈리셨나 보네요, 그럴 수 있죠.","code":"M"},{"text":"그 사람을 찾아서 꼭 돌려받게 해 주세요.","code":"e"}]},
+        {"no":12,"cat":"이성 관계","desc":"연인이 주인공에게 전화로 말했습니다.","line":"미안, 오늘 만나기로 한 거 못 갈 것 같아.","superego":false,"bubble":{"x":75.33,"y":18.16,"w":33.2,"h":23.05},"opts":[{"text":"일이 생기면 그럴 수도 있지.","code":"M"},{"text":"그럼 이번 주말에는 꼭 만나자.","code":"e"},{"text":"괜찮아, 나도 오늘 좀 피곤했어.","code":"I'"}]},
+        {"no":13,"cat":"또래·친구","desc":"추운 날 주인공과 함께 다른 사람을 기다리던 친구가 말했습니다.","line":"우리가 만나기로 했던 그 친구, 10분 전에 왔어야 했는데 아직도 안 왔어!","superego":false,"bubble":{"x":27.73,"y":18.36,"w":34.9,"h":22.66},"opts":[{"text":"그 사람한테 빨리 오라고 연락 좀 해 줘.","code":"e"},{"text":"내가 시간을 너무 일찍 잡았나 봐.","code":"I"},{"text":"10분 정도야 별거 아니지.","code":"M'"}]},
+        {"no":14,"cat":"또래·친구","desc":"카드 게임에서 진 뒤 같은 편이던 사람이 주인공에게 말했습니다.","line":"정말 미안해요. 저 때문에 게임에서 지고…","superego":false,"bubble":{"x":72.46,"y":15.43,"w":26.69,"h":16.8},"opts":[{"text":"아니에요, 저도 실수가 많았어요.","code":"I"},{"text":"다음 판에서 만회하면 되죠.","code":"m"},{"text":"정말 아깝네요, 이길 수 있었는데.","code":"E'"}]},
+        {"no":15,"cat":"낯선 사람","desc":"접촉 사고가 난 뒤 상대 운전자가 차에서 내려 말했습니다.","line":"그렇게 추월하시면 안 되죠!","superego":true,"bubble":{"x":79.56,"y":18.85,"w":27.6,"h":18.95},"opts":[{"text":"다행히 크게 부서진 데는 없네요.","code":"M'"},{"text":"그쪽이 속도를 너무 내서 그런 거죠.","code":"E"},{"text":"보험 처리해서 제가 책임지고 해결할게요.","code":"i"}]},
+        {"no":16,"cat":"이성 관계","desc":"주차장에서 차 열쇠를 잃어버린 주인공에게 배우자가 말했습니다.","line":"그러게 차 키 관리를 잘 했어야지!","superego":true,"bubble":{"x":85.09,"y":16.7,"w":23.31,"h":17.38},"opts":[{"text":"너도 차 키 챙긴다고 했잖아.","code":"E"},{"text":"내가 덜렁대서 정말 미안하고 창피하다.","code":"I'"},{"text":"보험사 긴급출동 부르면 곧 올 거야.","code":"m"}]},
+        {"no":17,"cat":"서비스","desc":"사려던 물건을 찾는 주인공에게 매장 직원이 말했습니다.","line":"죄송합니다. 방금 마지막 상품이 팔렸습니다.","superego":false,"bubble":{"x":83.07,"y":15.72,"w":28.12,"h":19.34},"opts":[{"text":"제가 좀 더 일찍 왔어야 했네요.","code":"I"},{"text":"괜찮아요, 꼭 필요한 건 아니었어요.","code":"M'"},{"text":"다른 매장에 있는지 확인해 주세요.","code":"e"}]},
+        {"no":18,"cat":"권위자","desc":"초등학교 앞 어린이 보호구역에서 오토바이를 세운 경찰관이 주인공에게 말했습니다.","line":"학교 앞에서 이렇게 세게 달리시면 어떡합니까?","superego":true,"bubble":{"x":82.23,"y":17.48,"w":28.78,"h":21.29},"opts":[{"text":"차도 사람도 없어서 위험하진 않았어요.","code":"M'"},{"text":"다른 차들도 다 이 속도로 다니던데요.","code":"E"},{"text":"죄송합니다, 앞으로 보호구역에서는 꼭 천천히 다니겠습니다.","code":"i"}]},
+        {"no":19,"cat":"또래·친구","desc":"기숙사 복도에서 룸메이트가 주인공에게 말했습니다.","line":"옆 방에서 열리는 파티에 왜 우리만 초대를 못 받은 걸까?","superego":false,"bubble":{"x":81.05,"y":16.5,"w":27.47,"h":20.12},"opts":[{"text":"우리만 빼고 했다니 서운하다.","code":"E'"},{"text":"그럼 우리끼리 따로 파티하자.","code":"i"},{"text":"사정이 있었겠지.","code":"M"}]},
+        {"no":20,"cat":"또래·친구","desc":"주인공이 친구와 함께 어떤 사람을 흉보고 있는데 다른 친구가 와서 나무랐습니다.","line":"너네 그 애 병원에 있는 거 알아? 어떻게 사고를 당한 사람을 두고 험담을 해?","superego":true,"bubble":{"x":28.45,"y":17.38,"w":32.94,"h":23.44},"opts":[{"text":"그런 줄도 모르고 흉을 봤다니 너무 민망하다.","code":"I'"},{"text":"빨리 회복하겠지. 나중에 같이 병문안 가자.","code":"m"},{"text":"몰랐으니까 그런 거지, 그렇게 몰아세우지 마.","code":"E"}]},
+        {"no":21,"cat":"낯선 사람","desc":"눈 온 길에서 넘어진 주인공에게 지나가던 사람이 다가와 물었습니다.","line":"어머, 괜찮으세요? 다친 데는 없으세요?","superego":false,"bubble":{"x":82.62,"y":22.85,"w":32.42,"h":24.22},"opts":[{"text":"잠깐 쉬면 괜찮아질 거예요.","code":"m"},{"text":"발목을 삐끗해서 너무 아파요.","code":"E'"},{"text":"제가 앞을 제대로 안 보고 걸었네요.","code":"I"}]},
+        {"no":22,"cat":"또래·친구","desc":"공항에서 출국하려는 주인공에게 함께 있던 사람이 전화를 받고 말했습니다.","line":"우리 고모가 공항에 도착해서 직접 배웅해 주고 싶으시대. 조금만 기다려 줄 수 있어?","superego":false,"bubble":{"x":29.17,"y":14.45,"w":31.25,"h":19.53},"opts":[{"text":"비행기 시간 늦을 것 같은데 큰일이네.","code":"E'"},{"text":"그럼 나 먼저 수속하고 기다리고 있을게.","code":"i"},{"text":"가족이 오신다면 어쩔 수 없지.","code":"M"}]},
+        {"no":23,"cat":"낯선 사람","desc":"카페에서 아이를 업은 사람이 찢어진 신문을 주인공에게 돌려주며 말했습니다.","line":"죄송해요. 저희 아이가 실수로 찢어버렸어요.","superego":false,"bubble":{"x":77.47,"y":18.55,"w":34.9,"h":23.05},"opts":[{"text":"제가 테이프로 붙여서 볼게요.","code":"i"},{"text":"어차피 다 읽은 거라 괜찮아요.","code":"M'"},{"text":"아이를 좀 잘 보셨어야죠.","code":"E"}]},
+    ],
+  },
+};
+// 9요인 기호 → 방향·유형 (5_채점 E)
+const CODE_MAP = { "E'": ["E", "O-D"], "E": ["E", "E-D"], "e": ["E", "N-P"], "I'": ["I", "O-D"], "I": ["I", "E-D"], "i": ["I", "N-P"], "M'": ["M", "O-D"], "M": ["M", "E-D"], "m": ["M", "N-P"] };
+
+// ── 판 결정 ──
+const QS = new URLSearchParams(location.search);
+const AGE = QS.get("age") !== null && QS.get("age") !== "" ? Number(QS.get("age")) : null;
+// 학년 기준 (2026-12-02 결정): 미취학~초4 아동용 · 초5~고3 청소년용 · 성인 성인용. 학년이 없으면 AGE_RULES(만 나이)로 대신함
+const GRADE_RULES = { child: ["미취학", "초1", "초2", "초3", "초4"], adolescent: ["초5", "초6", "중1", "중2", "중3", "고1", "고2", "고3"], adult: ["성인"] };
+const GRADE = QS.get("grade") || "";
+function chooseVersion() {
+  const want = (QS.get("pft") || "auto").toLowerCase();
+  if (VERSIONS[want]) return { version: want, rule: "manual" };
+  const g = Object.keys(GRADE_RULES).find((v) => GRADE_RULES[v].includes(GRADE));
+  if (g && VERSIONS[g]) return { version: g, rule: "grade" };
+  if (Array.isArray(AGE_RULES) && Number.isFinite(AGE)) {
+    const r = AGE_RULES.find((x) => AGE >= (x.min ?? -Infinity) && AGE <= (x.max ?? Infinity));
+    if (r && VERSIONS[r.version]) return { version: r.version, rule: "age" };
+  }
+  return { version: DEFAULT_VERSION, rule: "default" };
+}
+const CHOICE = chooseVersion(), V = VERSIONS[CHOICE.version], ITEMS = V.items;
+const CFG = { ...COMMON, ...V };
+const WARN_SEC = 5, ITI_MS = 1000, OPT_GAP_MS = 500, REPLAY_LIMIT = 1;
+const { ParameterType } = jsPsychModule;
+const READ_PROMPT_MS = 60000;   // 이야기 화면에서 60초가 지나도 '다음'을 누르지 않으면 안내 문구를 강조 (자동으로 넘어가지 않음)
+const READ_HINT = "다 읽었으면 <b>'다음'</b>을 눌러 주세요.";   // 3_지시문 ui.storyNext
+
+const FRAME_W = 1240, FRAME_H = 1010;
+let currentScale = 1;
+function computeScale() { const m = 12; currentScale = Math.min((innerWidth - m * 2) / FRAME_W, (innerHeight - m * 2) / FRAME_H); applyScale(); }
+function applyScale() { const w = document.querySelector(".math-wrap"); if (w) w.style.transform = `scale(${currentScale})`; }
+new MutationObserver(applyScale).observe(document.body, { childList: true, subtree: true });
+addEventListener("resize", computeScale); computeScale();
+
+// ── 음성 (녹음 파일 → TTS → 무음 대기) ──
+const AUDIO = { dir: "audio/", ext: ".mp3", files: new Set(), ttsRate: 0.9, ttsPitch: 1.05, voice: null, sources: new Set() };
+const plain = (h) => String(h).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+function estimateMs(text) { const t = plain(text), syl = (t.match(/[가-힣A-Za-z0-9]/g) || []).length, s = Math.max(1, (t.match(/[.?!]/g) || []).length); return Math.round((syl / 4) * 1000 / AUDIO.ttsRate + s * 400); }
+async function initAudio() { return; // 음성 사용 안 함
+
+  try { const r = await fetch(AUDIO.dir + "manifest.json", { cache: "no-store" }); if (r.ok) { const l = await r.json(); (Array.isArray(l) ? l : []).forEach((k) => AUDIO.files.add(String(k).replace(/\.mp3$/i, ""))); } } catch (e) {}
+  if ("speechSynthesis" in window) {
+    const pick = () => { const v = speechSynthesis.getVoices().filter((x) => /^ko/i.test(x.lang)); AUDIO.voice = v.find((x) => /google|yuna|sun-hi|heami|female/i.test(x.name)) || v[0] || null; };
+    pick(); if (!AUDIO.voice) await new Promise((res) => { const d = () => { pick(); res(); }; speechSynthesis.addEventListener("voiceschanged", d, { once: true }); setTimeout(d, 1200); });
+  }
+}
+let currentAudio = null;
+function stopAudio() { if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+function say(key, text) { return Promise.resolve(0); // 음성 사용 안 함(화면 문구로만 제시) — 아래는 쓰지 않는 이전 코드
+
+  return new Promise((resolve) => {
+    const t0 = performance.now(), est = estimateMs(text); let done = false, wd = null;
+    const finish = (src) => { if (done) return; done = true; clearTimeout(wd); AUDIO.sources.add(src); resolve(Math.round(performance.now() - t0)); };
+    const tts = () => {
+      if (!("speechSynthesis" in window) || !AUDIO.voice) { wd = setTimeout(() => finish("silent"), est); return; }
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text));
+      u.voice = AUDIO.voice; u.lang = AUDIO.voice.lang || "ko-KR"; u.rate = AUDIO.ttsRate; u.pitch = AUDIO.ttsPitch;
+      u.onend = () => finish("tts"); u.onerror = () => finish("tts"); wd = setTimeout(() => finish("tts"), est * 2 + 3000); speechSynthesis.speak(u);
+    };
+    if (key && AUDIO.files.has(key)) { const a = audioEl(AUDIO.dir + key + AUDIO.ext); currentAudio = a; a.onended = () => finish("file"); a.onerror = () => tts(); wd = setTimeout(() => finish("file"), 60000); a.play().catch(() => tts()); }
+    else tts();
+  });
+}
+
+// iPad·iPhone Safari 는 화면을 한 번 누른 뒤에만, 그리고 오디오 요소마다 소리를 허용합니다.
+// 그래서 오디오 요소 하나를 계속 다시 쓰고, '시작하기'를 누를 때 음성(파일·TTS)을 미리 열어 둡니다.
+let sharedAudio = null;
+function audioEl(src) { if (!sharedAudio) sharedAudio = new Audio(); sharedAudio.onended = null; sharedAudio.onerror = null; sharedAudio.src = src; return sharedAudio; }
+function unlockAudio() {
+  try { const a = audioEl("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="); a.play().catch(() => {}); } catch (e) {}
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+// 낭독하지 않는 판(청소년·성인)은 글만 보여 주고 바로 넘어감
+const speakIf = (key, text) => (CFG.narrate ? say(key, text) : Promise.resolve(0));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function transitionScreen(lines) {
+  return `<div class="math-wrap"><div class="transition-stage"><div class="transition-cloud c1"></div><div class="transition-cloud c2"></div><div class="transition-cloud c3"></div>
+    <div class="transition-circle"><div class="transition-text">${lines.join("<br>")}</div></div>
+    <div class="transition-badge"><svg viewBox="0 0 24 24"><polygon points="12,3 22,20 2,20" fill="#fff"/><rect x="11" y="9" width="2" height="6" fill="#4a74c4"/><circle cx="12" cy="17" r="1.2" fill="#4a74c4"/></svg></div></div></div>`;
+}
+// 안내용 예시 장면 (실제 문항 그림은 쓰지 않음)
+function mockSceneSvg(filled) {
+  return `<svg viewBox="0 0 420 280"><rect width="420" height="280" fill="#eef5ff"/><rect y="220" width="420" height="60" fill="#e9dcc3"/>
+    <circle cx="120" cy="150" r="30" fill="#f6d7bd" stroke="#5b4a3a" stroke-width="2"/><rect x="96" y="180" width="48" height="48" rx="14" fill="#e57373"/>
+    <circle cx="300" cy="158" r="26" fill="#f6d7bd" stroke="#5b4a3a" stroke-width="2"/><rect x="279" y="184" width="42" height="40" rx="12" fill="#ffd54f"/>
+    <rect x="30" y="24" width="150" height="66" rx="30" fill="#fff" stroke="#333" stroke-width="2"/><rect x="58" y="44" width="94" height="9" rx="4" fill="#9aa7be"/><rect x="58" y="62" width="70" height="9" rx="4" fill="#9aa7be"/>
+    <rect x="240" y="36" width="150" height="66" rx="30" fill="#fff" stroke="${filled ? "#2554c7" : "#333"}" stroke-width="${filled ? 4 : 2}"/>
+    ${filled ? `<rect x="268" y="56" width="94" height="9" rx="4" fill="#2554c7"/><rect x="268" y="74" width="60" height="9" rx="4" fill="#2554c7"/>` : `<text x="315" y="80" font-size="30" text-anchor="middle" fill="#9aa7be">?</text>`}</svg>`;
+}
+function mockup({ hl = [], reading = null, selected = null, replay = false } = {}) {
+  const h = (k) => (hl.includes(k) ? "highlight" : "");
+  const free = !ITEMS.length || !ITEMS[0].opts.length;
+  const resp = free ? `<div class="mock-free ${h("opts")}"></div>`
+    : `<div class="mock-opts">${COMMON.letters.map((x, i) => `<div class="mock-opt ${h("opts")} ${reading === i ? "reading" : ""} ${selected === i ? "selected" : ""}"><span class="badge">${x}</span><span class="line"></span></div>`).join("")}</div>`;
+  return `<div class="mockup-inert"><div class="mock-scene ${h("scene")}">${mockSceneSvg(selected !== null)}</div>${resp}
+    <div class="mock-actions">${replay && CFG.narrate ? `<div class="replay-btn ${h("replay")}">${COMMON.listenAgain}</div>` : ""}<div class="next-pill ${h("next")}">${COMMON.next}</div></div></div>`;
+}
+
+class InfoScreenPlugin {
+  static info = { name: "info-screen", version: "1.0.0",
+    parameters: { body_html: { type: ParameterType.HTML_STRING, default: "" }, mockup_html: { type: ParameterType.HTML_STRING, default: "" }, title_screen: { type: ParameterType.BOOL, default: false },
+      buttons: { type: ParameterType.STRING, array: true, default: ["다음"] }, speech: { type: ParameterType.COMPLEX, default: [] }, anim: { type: ParameterType.STRING, default: "" }, notice: { type: ParameterType.BOOL, default: false } },
+    data: { response: { type: ParameterType.STRING } } };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  trial(el, trial) {
+    const multi = trial.buttons.length > 1, speech = CFG.narrate ? trial.speech : [];
+    const btns = trial.buttons.map((l, i) => `<button class="next-btn ${multi && i === 0 ? "secondary-btn" : ""}" data-i="${i}" ${speech.length ? "disabled" : ""}>${l}</button>`).join("");
+    if (trial.notice) el.innerHTML = `<div class="math-wrap"><div class="notice">${trial.body_html}</div><div class="btn-row">${btns}</div></div>`;
+    else if (trial.title_screen) el.innerHTML = `<div class="math-wrap"><div class="title-card"><span class="title-pill">YSPT · ${CFG.label}</span><h1>${CFG.tag}</h1><p class="sub">그림좌절검사</p>
+        <div class="mock-scene">${mockSceneSvg(false)}</div><button class="next-btn" data-i="0">${trial.buttons[0]}</button><div class="sound-hint">${CFG.narrate ? COMMON.soundHint : ""}</div></div></div>`;
+    else el.innerHTML = `<div class="math-wrap"><div class="content-col"><div class="math-header"><div class="math-tag">${CFG.tag}</div></div>
+        <div class="info-box">${trial.body_html}</div>${trial.mockup_html ? `<div class="mock-fit">${trial.mockup_html}</div>` : ""}</div><div class="btn-row">${btns}</div></div>`;
+    let alive = true; const timers = [], mf = el.querySelector(".mock-fit");
+    if (trial.anim === "read-options" && mf) { let k = 0; const tick = () => { if (!alive) return; mf.innerHTML = mockup({ hl: ["opts"], reading: k++ % 3, replay: false }); timers.push(setTimeout(tick, 900)); }; tick(); }
+    if (trial.anim === "select" && mf) { let k = 0; const seq = [null, 1, null, 1]; const tick = () => { if (!alive) return; mf.innerHTML = mockup({ hl: ["opts", "scene"], selected: seq[k++ % 4], replay: false }); timers.push(setTimeout(tick, 1200)); }; tick(); }
+    if (trial.anim === "press-next" && mf) { const tick = () => { if (!alive) return; const b = mf.querySelector(".next-pill"); if (b) { b.classList.add("btn-pressed"); timers.push(setTimeout(() => b.classList.remove("btn-pressed"), 220)); } timers.push(setTimeout(tick, 1500)); }; tick(); }
+    (async () => { for (const s of speech) { if (!alive) return; await say(s.key, s.text); } if (alive) el.querySelectorAll("[data-i]").forEach((b) => (b.disabled = false)); })();
+    el.querySelectorAll("[data-i]").forEach((btn) => btn.addEventListener("click", () => { if (trial.title_screen) unlockAudio(); alive = false; timers.forEach(clearTimeout); stopAudio(); this.jsPsych.finishTrial({ response: trial.buttons[btn.dataset.i] }); }));
+  }
+}
+class SpokenTransitionPlugin {
+  static info = { name: "spoken-transition", version: "1.0.0",
+    parameters: { lines: { type: ParameterType.HTML_STRING, array: true, default: [] }, key: { type: ParameterType.STRING, default: "" }, min_ms: { type: ParameterType.INT, default: 2500 }, html: { type: ParameterType.HTML_STRING, default: "" } }, data: {} };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  async trial(el, trial) { el.innerHTML = trial.html || transitionScreen(trial.lines); await Promise.all([speakIf(trial.key, trial.html ? plain(trial.html) : trial.lines.join(" ")), wait(trial.min_ms)]); this.jsPsych.finishTrial({}); }
+}
+
+// 말풍선 안 글씨를 칸에 맞게 줄임
+function fitBubble(box) {
+  let size = 30; box.style.fontSize = size + "px";
+  while (size > 11 && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)) { size -= 1; box.style.fontSize = size + "px"; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   문항 플러그인 (2_제시절차 그림좌절검사 0~4단계)
+   0 빈 화면 1초 → 1 장면 그림(장면 설명 → 상대방 대사 낭독) → 2 질문 → 3 보기 A~C 차례로 낭독(읽는 카드 강조)
+   → 4 응답(아동 20초, 다시 듣기 1회). 고른 말은 빈 말풍선에 들어가고 바꿀 수 있음. 정답 없음.
+   청소년·성인(보기 없음): 장면을 보여 준 뒤 바로 자유 응답 입력(적는 말이 말풍선에 바로 보임).
+   ════════════════════════════════════════════════════════════════════════ */
+class PftItemPlugin {
+  static info = { name: "pft-item", version: "1.0.0",
+    parameters: { item: { type: ParameterType.COMPLEX, default: undefined }, item_index: { type: ParameterType.INT, default: 1 }, total_items: { type: ParameterType.INT, default: 1 } }, data: {} };
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  trial(el, trial) {
+    const it = trial.item, NN = String(it.no).padStart(2, "0"), K = CFG.key + NN, L = COMMON.letters, free = !it.opts.length, b = it.bubble;
+    const progress = COMMON.progress(String(trial.item_index).padStart(2, "0"), String(trial.total_items).padStart(2, "0"));
+    el.innerHTML = `
+      <div class="math-wrap item-stage stage-blank ${free ? "free-mode" : ""} ${CFG.narrate ? "" : "no-narrate"}" id="stage"><div class="content-col">
+        <div class="math-header"><div class="math-tag">${CFG.tag}</div><div class="header-right"><div class="timer-badge" id="timer-badge"></div><div class="math-progress">${progress}</div></div></div>
+        <div class="scene-wrap"><div class="scene"><img src="images/${CHOICE.version}/p${NN}.jpg" alt="" draggable="false" id="scene-img">
+          <div class="bubble-fill q" id="bubble" style="left:${b.x}%;top:${b.y - b.h * 0.08}%;width:${b.w * 0.8}%;height:${b.h * 0.62}%">?</div></div></div>
+        <div class="caption" id="caption"></div>
+        <div class="opt-row locked" id="opt-row">${it.opts.map((o, i) => `<button class="opt-card" data-opt="${L[i]}"><span class="badge">${L[i]}</span><span class="txt">${o.text}</span></button>`).join("")}</div>
+        <div class="free-row"><textarea id="free-text" maxlength="200" disabled placeholder="여기에 적어 주세요"></textarea></div>
+        <div class="read-hint" id="read-hint">${READ_HINT}</div><div class="action-row invisible" id="action-row"><button class="replay-btn" id="replay-btn">🔊 ${COMMON.listenAgain}</button><button class="next-pill" id="next-btn" disabled>${COMMON.next}</button></div>
+      </div></div>`;
+    const $ = (id) => el.querySelector("#" + id);
+    const stage = $("stage"), caption = $("caption"), optRow = $("opt-row"), actions = $("action-row"), nextBtn = $("next-btn"), replayBtn = $("replay-btn"), badge = $("timer-badge");
+    const bubble = $("bubble"), freeText = $("free-text"), cards = Array.from(el.querySelectorAll(".opt-card"));
+    let t0 = 0, finished = false, phase = "story", windowOpenT = null, timeoutId = null, tickId = null;
+    let response = null, firstSelT = null, firstSelRt = null, replays = 0, audioMs = 0;
+    const history = [], events = [], invalid = new Set();
+    AUDIO.sources.clear();
+    const now = () => Math.round(performance.now() - t0), log = (n) => events.push(`${n}@${now()}`);
+    const onVis = () => { if (document.hidden) { invalid.add("hidden"); log("hidden"); } }, onBlur = () => { if (!free) { invalid.add("blur"); log("blur"); } }, onResize = () => { if (!free) { invalid.add("resize"); log("resize"); } };
+    document.addEventListener("visibilitychange", onVis); addEventListener("blur", onBlur); addEventListener("resize", onResize);
+    const speak = async (key, text) => { audioMs += await speakIf(key, text); };
+    const setBubble = (text) => { if (text) { bubble.classList.remove("q"); bubble.textContent = text; fitBubble(bubble); bubble.classList.remove("on"); void bubble.offsetWidth; bubble.classList.add("on"); } else { bubble.classList.add("q"); bubble.style.fontSize = ""; bubble.textContent = "?"; } };
+
+    const playStory = async (isReplay) => {
+      caption.classList.remove("question");
+      if (CFG.narrate && it.desc) { caption.textContent = it.desc; await speak(`${K}_d`, it.desc); }
+      if (finished) return;
+      caption.textContent = `"${it.line}"`; await speak(`${K}_l`, it.line);
+      caption.classList.add("question"); caption.textContent = CFG.question; log(isReplay ? "replay_question_onset" : "question_onset");
+      await speak(`${K}_q`, CFG.question);
+      if (!free) {
+        if (!isReplay) log("options_onset");
+        for (let i = 0; i < cards.length; i++) {
+          if (finished) return;
+          cards[i].classList.add("shown", "reading"); await speak(`${K}_${L[i]}`, it.opts[i].text); cards[i].classList.remove("reading");
+          if (i < cards.length - 1 && CFG.narrate) await wait(OPT_GAP_MS);
+        }
+      }
+      log(isReplay ? "replay_end" : "audio_end");
+    };
+    const stopTimer = () => { clearTimeout(timeoutId); clearInterval(tickId); badge.classList.remove("on"); };
+    const openWindow = () => {
+      if (finished) return; phase = "response"; windowOpenT = performance.now(); log("response_window_open");
+      optRow.classList.remove("locked"); actions.classList.remove("invisible");
+      replayBtn.disabled = replays >= REPLAY_LIMIT; nextBtn.disabled = response === null;
+      if (free) { freeText.disabled = false; freeText.focus({ preventScroll: true }); }
+      stopTimer();
+      tickId = setInterval(() => { const r = Math.max(0, Math.ceil((CFG.limitMs - (performance.now() - windowOpenT)) / 1000)); if (r <= WARN_SEC && r > 0) { badge.textContent = `${COMMON.timerIcon} ${r}`; badge.classList.add("on"); } }, 200);
+      timeoutId = setTimeout(() => endTrial(true), CFG.limitMs);
+    };
+    const select = (val, label) => {
+      const tSel = performance.now();
+      if (firstSelT === null) { firstSelT = tSel; firstSelRt = Math.round(tSel - windowOpenT); }
+      if (!free) { log("select_" + val); history.push(`${val}@${Math.round(tSel - windowOpenT)}`); }
+      response = val; nextBtn.disabled = !String(val).trim(); setBubble(label);
+    };
+    cards.forEach((card, i) => card.addEventListener("click", () => {
+      if (phase !== "response") return;
+      cards.forEach((c) => c.classList.toggle("selected", c === card)); select(card.dataset.opt, it.opts[i].text);
+    }));
+    let edits = 0;
+    freeText.addEventListener("input", () => {
+      if (phase !== "response") return;
+      const v = freeText.value.replace(/\s+/g, " ");
+      if (firstSelT === null && v.trim()) { firstSelT = performance.now(); firstSelRt = Math.round(firstSelT - windowOpenT); log("typing_start"); }
+      edits++; response = v.trim() ? v.trim() : null; nextBtn.disabled = response === null; setBubble(response);
+    });
+    freeText.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+    replayBtn.addEventListener("click", async () => {
+      if (phase !== "response" || replays >= REPLAY_LIMIT || !CFG.narrate) return;
+      replays++; stopTimer(); optRow.classList.add("locked"); nextBtn.disabled = true; replayBtn.disabled = true; log("replay_onset"); phase = "replay";
+      await playStory(true); openWindow();
+    });
+    nextBtn.addEventListener("click", () => { if (phase === "reading") { if (storyDone) storyDone(); return; } if (phase === "response" && response !== null) { log("next_press"); endTrial(false); } });
+
+    const endTrial = (timedOut) => {
+      if (finished) return; finished = true; stopTimer(); stopAudio();
+      document.removeEventListener("visibilitychange", onVis); removeEventListener("blur", onBlur); removeEventListener("resize", onResize);
+      const endT = performance.now(); if (timedOut) log("timeout");
+      const answered = response !== null && String(response).trim() !== "", autoConfirm = timedOut && answered; if (autoConfirm) log("auto_confirm");
+      const opt = !free && answered ? it.opts[L.indexOf(response)] : null, cm = opt ? CODE_MAP[opt.code] : null;
+      const rt = answered ? firstSelRt : null, decision = answered ? Math.round(endT - firstSelT) : null;
+      this.jsPsych.finishTrial({
+        pft_version: CHOICE.version, version_rule: CHOICE.rule, response_mode: free ? "free" : "choice",
+        response: free ? "" : (answered ? response : ""), response_text: answered ? (opt ? opt.text : response) : "",
+        pft_code: opt ? opt.code : null, pft_direction: cm ? cm[0] : null, pft_type: cm ? cm[1] : null,
+        offered_codes: it.opts.map((o) => o.code).join("|") || null, omission: !answered,
+        rt, decision_time: decision, total_rt: answered ? rt + decision : null,
+        change_count: free ? null : (answered ? Math.max(0, history.length - 1) : null), edit_count: free ? edits : null,
+        response_history: history.join(";"), reading_time: audioMs, presentation: "text",
+        reading_prompt: prompted, timeout: timedOut && !answered, auto_confirm: autoConfirm,
+        valid: invalid.size === 0, invalid_reason: Array.from(invalid).join("+") || null, events: events.join(";"),
+      });
+    };
+    // ── 이야기 화면(음성 없음): 장면 그림과 장면 설명 문장 → '다음' (제한 없음, 읽기 시간 기록) → 질문 + 보기
+    let readingMs = 0, prompted = false, storyDone = null;
+    const readHint = $("read-hint");
+    const storyPhase = async () => {
+      log("story_onset"); caption.classList.remove("question");
+      caption.innerHTML = `<span class="story-text">${it.desc || ""}</span>`;
+      readHint.classList.add("on"); actions.classList.remove("invisible"); nextBtn.disabled = false; phase = "reading";
+      const ts = performance.now(), pt = setTimeout(() => { prompted = true; readHint.classList.add("strong"); log("reading_prompt"); }, READ_PROMPT_MS);
+      await new Promise((res) => { storyDone = res; });
+      clearTimeout(pt); readingMs = Math.round(performance.now() - ts); audioMs = readingMs; log("story_next");
+      readHint.classList.remove("on", "strong"); nextBtn.disabled = true;
+      caption.classList.add("has-q"); caption.innerHTML = `<span class="story-text">${it.desc || ""}</span><span class="q-text">${CFG.question}</span>`; log("question_onset");
+      cards.forEach((c) => c.classList.add("shown")); log("options_onset");
+    };
+
+    (async () => {
+      const img = $("scene-img"); if (!img.complete) await new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 4000); });
+      await wait(ITI_MS); t0 = performance.now(); log("item_onset"); log("scene_onset"); stage.classList.remove("stage-blank");
+      await storyPhase();
+      openWindow();
+    })();
+  }
+}
+
+/* ── 결과 CSV — 열 정의는 source/CSV_FORMAT.md ── */
+const CSV_COLUMNS = [
+  "code_name", "language", "item_index", "item_id", "pft_version", "version_rule", "sheet_no", "category", "superego", "response_mode",
+  "response", "response_text", "pft_code", "pft_direction", "pft_type", "offered_codes", "omission",
+  "rt", "decision_time", "total_rt", "change_count", "edit_count", "response_history",
+  "reading_time", "presentation", "reading_prompt", "timeout", "auto_confirm", "valid", "invalid_reason", "events", "administered",
+];
+function csvEscape(v) { if (v === undefined || v === null) return ""; const s = String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function itemMeta(it, idx) {
+  return { item_index: idx, item_id: `PFT_${CFG.key}_${String(it.no).padStart(2, "0")}`, pft_version: CHOICE.version, version_rule: CHOICE.rule, sheet_no: it.no,
+    category: it.cat || null, superego: (V.superego || []).includes(it.no) || !!it.superego, response_mode: it.opts.length ? "choice" : "free", offered_codes: it.opts.map((o) => o.code).join("|") || null };
+}
+function buildFilteredCSVString() {
+  const rows = jsPsych.data.get().filter({ phase: "pft_item" }).values(), by = {};
+  rows.forEach((r) => { by[r.item_index] = r; });
+  const lines = [CSV_COLUMNS.join(",")];
+  ITEMS.forEach((it, i) => {
+    const idx = i + 1, r = by[idx];
+    const row = r ? { ...r, ...itemMeta(it, idx), administered: true } : { ...itemMeta(it, idx), administered: false };
+    row.code_name = subjectId; row.language = "ko";
+    lines.push(CSV_COLUMNS.map((c) => csvEscape(row[c])).join(","));
+  });
+  return lines.join("\n");
+}
+
+function randomID(len = 10) { const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; let o = ""; for (let i = 0; i < len; i++) o += c[Math.floor(Math.random() * c.length)]; return o; }
+const subjectId = VIT.code() || randomID(10);
+const jsPsych = initJsPsych({ on_finish: () => VIT.finish() });
+ITEMS.forEach((it) => { const im = new Image(); im.src = `images/${CHOICE.version}/p${String(it.no).padStart(2, "0")}.jpg`; });
+
+const timeline = [];
+if (!ITEMS.length) {
+  timeline.push({ type: InfoScreenPlugin, notice: true, body_html: `그림좌절검사 <b>${CFG.label}</b> 문항이 아직 준비되지 않았습니다.<br>연구자에게 알려 주세요.`, buttons: ["확인"] });
+} else {
+  timeline.push({ type: InfoScreenPlugin, title_screen: true, buttons: [COMMON.startBtn] });
+  const S = CFG.instr, free = !ITEMS[0].opts.length, block = [];
+  const mocks = [
+    { mock: mockup({ hl: ["scene"], replay: false }) },
+    { mock: mockup({ hl: ["scene"], replay: false }) },
+    { mock: mockup({ hl: ["opts"], replay: false }), anim: free ? "" : "read-options" },
+    { mock: mockup({ hl: ["opts"], replay: false }), anim: free ? "" : "select" },
+    { mock: mockup({ hl: ["next"], selected: 1, replay: false }), anim: "press-next" },
+  ];
+  S.forEach((text, i) => block.push({ type: InfoScreenPlugin, body_html: text, mockup_html: (mocks[i] || mocks[0]).mock, anim: (mocks[i] || {}).anim || "", buttons: [COMMON.next], speech: [{ key: `instr_${i + 1}`, text }] }));
+  block.push({ type: InfoScreenPlugin, body_html: CFG.beginChoice, mockup_html: mockup({ selected: 1 }), buttons: [COMMON.replayBtn, COMMON.beginBtn], speech: [{ key: "begin_choice", text: CFG.beginChoice }] });
+  timeline.push({ timeline: block, loop_function: (d) => { const v = d.values(); return v[v.length - 1].response === COMMON.replayBtn; } });
+  timeline.push({ type: SpokenTransitionPlugin, lines: CFG.transition1, key: "transition_1" });
+  timeline.push({ type: SpokenTransitionPlugin, lines: CFG.transition2, key: "transition_2" });
+  ITEMS.forEach((item, idx) => timeline.push({ type: PftItemPlugin, item, item_index: idx + 1, total_items: ITEMS.length, data: { phase: "pft_item", item_index: idx + 1 } }));
+  timeline.push({ type: SpokenTransitionPlugin, key: "end", min_ms: 2000, html: `<div class="math-wrap"><div class="end-card"><h1>${CFG.endText}</h1></div></div>` });
+}
+initAudio().finally(() => jsPsych.run(timeline));
+</script>
+</html>
